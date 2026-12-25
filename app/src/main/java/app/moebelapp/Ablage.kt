@@ -64,11 +64,11 @@ class Ablage(private val wurzel: File) {
 
     fun moebelLoeschen(id: String) = File(moebel, geprueft(id)).deleteRecursively()
 
-    /** Startauftrag für die Raumansicht. [raumId] `null` steht für die Beispielwohnung. */
-    fun auftrag(raumId: String?, name: String, basis: String): String {
+    /** Startauftrag für die Raumansicht. [raumId] `null` steht für die Beispielwohnung, [einfuegen] für ein Möbel, das gleich in den Raum soll. */
+    fun auftrag(raumId: String?, name: String, basis: String, einfuegen: String? = null): String {
         val liste = JSONArray()
         for (m in moebel()) liste.put(
-            JSONObject().put("name", m.name).put("farbe", m.farbe).put("bild", "$basis/daten/moebel/${m.id}/bild.jpg")
+            JSONObject().put("id", m.id).put("name", m.name).put("farbe", m.farbe).put("bild", "$basis/daten/moebel/${m.id}/bild.jpg")
                 .put("masse", JSONArray(listOf(m.breite / 100.0, m.hoehe / 100.0, m.tiefe / 100.0))),
         )
         return JSONObject()
@@ -76,6 +76,7 @@ class Ablage(private val wurzel: File) {
             .put("name", name)
             .put("anordnung", anordnung(raumId ?: BEISPIEL) ?: JSONObject.NULL)
             .put("moebel", liste)
+            .put("einfuegen", einfuegen ?: JSONObject.NULL)
             .toString()
     }
 

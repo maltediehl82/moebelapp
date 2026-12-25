@@ -14,12 +14,21 @@
 <nav id="leiste">
   <button id="oben" aria-pressed="false">Von oben</button>
   <button id="abend" aria-pressed="false">Abend</button>
+  <button id="massstab">Maßstab</button>
   <button id="neu" class="haupt">Möbel hinzufügen</button>
 </nav>
 <div id="stick" aria-hidden="true"><i></i></div>
 <section id="wahl" hidden aria-live="polite">
   <div class="kopf"><div><b id="wname"></b><span id="wmass"></span></div><button id="wzu" class="rund" aria-label="Auswahl schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="tasten"><button id="links" aria-label="15 Grad nach links drehen">↺ 15°</button><button id="rechts" aria-label="15 Grad nach rechts drehen">15° ↻</button><button id="schalten" class="haupt"></button><button id="weg">Entfernen</button></div>
+</section>
+<div class="griff" data-ende="0" hidden></div><div class="griff" data-ende="1" hidden></div><output id="latte" hidden></output>
+<section id="aufmass" hidden>
+  <div class="kopf"><div><b>So lang ist ein Meter?</b><span id="agrund"></span></div><button id="azu" class="rund" aria-label="Später festlegen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p>Zieh die beiden Enden, bis die Latte stimmt. Oder leg sie an etwas, das du nachgemessen hast, und trag die Länge ein.</p>
+  <label>Länge der Latte <input id="alaenge" inputmode="decimal" value="1" maxlength="6" autocomplete="off"> m</label>
+  <p id="afolge" aria-live="polite"></p>
+  <div class="tasten"><button id="aandere">Andere Stelle</button><button id="aok" class="haupt">Passt so</button></div>
 </section>
 <dialog id="lager"><div class="kopf"><b>Möbel hinzufügen</b><button id="lzu" class="rund" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="liste"></div></dialog>
 <div id="hinweis" role="status"></div>

@@ -2,6 +2,7 @@ package app.moebelapp
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -73,12 +74,23 @@ class RundgangTest {
         warte("[...__pruef.teile.values()].some(t=>t.extra&&!!t.g.children.find(k=>k.material&&k.material.map&&k.material.map.image&&k.material.map.image.width===700))", 30)
         foto("3-schrank")
         assertTrue(File(a.filesDir, "daten/raeume/beispiel/anordnung.json").readText().contains("Testschrank"))
-        js("document.getElementById('wzu').click();document.getElementById('zurueck').click()")
+        js("document.getElementById('wzu').click();document.getElementById('massstab').click()")
+        foto("4-aufmass")
+        js("window.alt=1;const e=document.getElementById('alaenge');e.value='1,1';e.dispatchEvent(new Event('input'));document.getElementById('aok').click()")
+        warte("!window.alt && !!window.__pruef && !document.getElementById('laden') && Math.abs(__pruef.def().raum.hoehe-2.86)<0.01")
+        assertEquals("0.9", js("[...__pruef.teile.values()].find(t=>t.extra).b"))
+
+        js("document.getElementById('neu').click()")
+        js("[...document.querySelectorAll('#liste button')].find(b=>b.textContent.includes('aus einem Bild')).click()")
+        regel.waitUntil(10_000) { regel.onAllNodes(hasText(a.getString(R.string.foto_auswaehlen))).fetchSemanticsNodes().isNotEmpty() }
+        regel.onNodeWithContentDescription(a.getString(R.string.zurueck)).performClick()
+        warte("!!window.__pruef && !document.getElementById('laden')")
+        js("document.getElementById('zurueck').click()")
         regel.waitUntil(10_000) { regel.onAllNodes(hasContentDescription(a.getString(R.string.neuer_raum))).fetchSemanticsNodes().isNotEmpty() }
 
         regel.onNodeWithContentDescription(a.getString(R.string.neuer_raum)).performClick()
         regel.onNodeWithText(a.getString(R.string.anlegen)).performClick()
-        foto("4-aufnahme")
+        foto("5-aufnahme")
         regel.onNodeWithText(a.getString(R.string.video_aufnehmen)).assertExists()
     }
 }

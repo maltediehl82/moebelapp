@@ -1,26 +1,32 @@
 # Architektur
 
-## Aufteilung
+## Grundsatz
 
-Das Handy übernimmt Aufnahme, Ansicht und Umräumen. Die Umwandlung in 3D braucht große KI-Modelle, die nicht auf ein Handy passen, und läuft deshalb auf einem Server. Dazwischen liegt nur ein Ordner mit einer Beschreibung (`szene.json`) und 3D-Modellen (`.glb`). Beide Seiten lassen sich so unabhängig weiterentwickeln.
+Alles läuft auf dem Handy: Aufnahme, Umwandlung, Aufmaß und Umräumen. Kein Server, keine Anmeldung, keine laufenden Kosten, und Aufnahmen aus der Wohnung verlassen das Gerät nicht. Dafür nehmen wir Abstriche bei der Qualität in Kauf.
+
+Umwandlung und Ansicht verbindet nur ein Ordner mit einer Beschreibung (`szene.json`) und 3D-Modellen (`.glb`). Beide lassen sich so unabhängig weiterentwickeln.
 
 ## Geplante Umwandlung
 
 1. **Bilder wählen:** scharfe Einzelbilder aus dem Video ziehen.
-2. **Kameraweg berechnen:** Standpunkte und Maße des Raums aus den Bildern, daraus Umriss, Wände, Fenster und Türen. Den Maßstab liefert eine bekannte Strecke, die der Nutzer angibt (etwa die Türbreite).
-3. **Gegenstände erkennen:** jedes Möbel in allen Bildern freistellen und benennen.
-4. **Möbel als 3D-Modell:** je Gegenstand ein vollständiges Modell erzeugen, auch die nicht sichtbaren Seiten. Kandidat ist SAM 3D Objects: ein Bild plus Maske ergibt ein GLB-Modell. Für eigenen Betrieb sind 32 GB Grafikspeicher nötig, es gibt aber auch Anbieter mit Abrechnung je Modell.
-5. **Hülle füllen:** Wand und Boden hinter den Möbeln ergänzen, damit beim Verschieben keine Löcher erscheinen.
-6. **Funktionen zuordnen:** Lampen und Fernseher anhand der Erkennung schaltbar machen.
+2. **Kameraweg berechnen:** Standpunkte aus den Bildern, daraus Umriss, Wände, Fenster und Türen. Das Ergebnis hat noch keinen Maßstab (`"massstab": "offen"`).
+3. **Gegenstände erkennen:** jedes Möbel in den Bildern freistellen und benennen.
+4. **Möbel nachbauen:** kantige Möbel als Körper in gemessener Größe mit den echten Bildern aus dem Video, weiche Formen mit einem kleinen Modell. Kandidat ist TripoSR (MIT-Lizenz).
+5. **Hülle füllen:** Wand und Boden hinter den Möbeln ergänzen.
+6. **Funktionen zuordnen:** Lampen und Fernseher schaltbar machen.
+7. **Aufmaß:** Der Nutzer bestätigt oder berichtigt den vorgeschlagenen Meter. Erst danach lassen sich neue Möbel einfügen.
 
-Offene Risiken: erfundene Rückseiten, glatte weiße Wände ohne Anhaltspunkte, Spiegel und Glas, eingebranntes Licht in den Farben der Möbel. Vor dem Bau des Servers gehört deshalb ein Versuch mit zwei oder drei echten Räumen.
+Offene Risiken: Rechenzeit und Speicher auf einfachen Handys, erfundene Rückseiten, glatte weiße Wände ohne Anhaltspunkte, Spiegel und Glas. Der erste Schritt ist deshalb ein Versuch mit einem echten Raumvideo.
 
-Vor der Veröffentlichung nötig: Datenschutzerklärung und Einwilligung (Aufnahmen aus Wohnungen verlassen das Handy), Löschfristen, Lizenzprüfung aller verwendeten Modelle.
+## Aufmaß
+
+`massstab.js` schätzt den Maßstab aus üblichen Höhen (Tür, Esstisch, Stuhl, Raum) mit einem gewichteten Median und legt danach eine Messlatte von einem Meter in den Raum. Bestätigt der Nutzer eine andere Strecke, wird die ganze Szene gleichmäßig vergrößert oder verkleinert. Eigene Möbel behalten ihre eingetragenen Maße. Der Faktor steht in `anordnung.json`, `szene.json` bleibt unverändert.
 
 ## Format `szene.json`, Fassung 1
 
 Maße in Metern, y zeigt nach oben, der Grundriss liegt in x/z, `drehung` in Grad um die Hochachse. Beispiel: `app/src/main/assets/viewer/demo/szene.json`.
 
+- `massstab` (optional): `offen`, solange die Maße nur Verhältnisse sind. Ohne Angabe gelten sie als Meter.
 - `raum.umriss`: Eckpunkte `[x, z]` in Reihenfolge, beliebig viele, auch einspringende Ecken
 - `raum.hoehe`, `wandfarbe`, `bodenfarbe`
 - `raum.oeffnungen[]`: `wand` (Nummer der Strecke ab Eckpunkt), `von`, `breite`, `unten`, `hoehe`, `art` (`fenster` oder `tuer`)

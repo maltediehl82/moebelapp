@@ -2,7 +2,7 @@
 
 Android-App, die aus Fotos oder Videos eines Raums ein begehbares 3D-Modell macht. Darin lässt sich die vorhandene Einrichtung verschieben und bedienen, und neue Möbel lassen sich vor dem Kauf in Originalgröße dazustellen.
 
-## Stand: 0.1.0 (Grundgerüst)
+## Stand: 0.2.0
 
 | Bereich | Stand |
 |---|---|
@@ -10,8 +10,9 @@ Android-App, die aus Fotos oder Videos eines Raums ein begehbares 3D-Modell mach
 | Raum begehen, Möbel ziehen, drehen, entfernen, Rückgängig | fertig, an der Beispielwohnung |
 | Lampen und Fernseher schalten, Tag und Abend | fertig, an der Beispielwohnung |
 | Neues Möbel aus einem Foto: Front entzerren, Maße eintragen, in den Raum stellen | fertig als Körper in Originalgröße mit Foto auf der Front |
-| **Eigene Aufnahmen in ein 3D-Modell umwandeln** | **offen**, braucht einen Server mit Grafikprozessor |
-| Neues Möbel als echtes 3D-Modell aus dem Foto | offen, gleicher Server |
+| Aufmaß: vorgeschlagener Meter als Messlatte im Raum, Enden ziehen oder bekannte Länge eintragen | fertig |
+| **Eigene Aufnahmen in ein 3D-Modell umwandeln** | **offen**, soll vollständig auf dem Handy laufen |
+| Neues Möbel als echtes 3D-Modell aus dem Bild | offen, ebenfalls auf dem Handy |
 
 Wie die Umwandlung geplant ist und welches Dateiformat die Raumansicht liest, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 

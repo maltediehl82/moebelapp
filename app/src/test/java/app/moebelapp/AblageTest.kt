@@ -30,10 +30,13 @@ class AblageTest {
 
     @Test fun `Auftrag enthält Möbel in Metern und die letzte Anordnung`() {
         val r = ablage.raumAnlegen("Bad")
-        ablage.moebelAnlegen("Schrank", 90, 200, 45, "#112233") { it.writeText("bild") }
+        val id = ablage.moebelAnlegen("Schrank", 90, 200, 45, "#112233") { it.writeText("bild") }
         ablage.anordnungSichern(r.id, """{"version":1}""")
         val j = JSONObject(ablage.auftrag(r.id, "Bad", "https://x"))
         val m = j.getJSONArray("moebel").getJSONObject(0)
+        assertTrue(j.isNull("einfuegen"))
+        assertEquals(id, m.getString("id"))
+        assertEquals(id, JSONObject(ablage.auftrag(r.id, "Bad", "https://x", id)).getString("einfuegen"))
         assertEquals(0.9, m.getJSONArray("masse").getDouble(0), 1e-9)
         assertEquals(1, j.getJSONObject("anordnung").getInt("version"))
         assertEquals("https://x/daten/raeume/${r.id}/szene/szene.json", j.getString("szene"))

@@ -37,7 +37,7 @@ private const val BASIS = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
 
 /** Zeigt die 3D-Raumansicht aus `assets/viewer`. Sie bekommt nur Dateien der App zu sehen, nichts aus dem Netz. */
 @Composable
-fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, zurueck: () -> Unit) {
+fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, einfuegen: String?, eingefuegt: () -> Unit, neuesMoebel: () -> Unit, zurueck: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
     val schliessen by rememberUpdatedState(zurueck)
     val dunkel = isSystemInDarkTheme()
@@ -77,7 +77,7 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, zurueck: () -> Un
                             web = null; schliessen(); return true
                         }
                     }
-                    addJavascriptInterface(Bruecke(ablage, raumId, name) { schliessen() }, "MoebelApp")
+                    addJavascriptInterface(Bruecke(ablage, raumId, name, einfuegen, eingefuegt, neuesMoebel) { schliessen() }, "MoebelApp")
                     loadUrl("$BASIS/assets/viewer/index.html")
                 }
                 web = w; w
@@ -88,9 +88,25 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, zurueck: () -> Un
 }
 
 /** Von JavaScript aufgerufen, läuft auf einem eigenen Thread der WebView. */
-private class Bruecke(private val ablage: Ablage, private val raumId: String?, private val name: String, private val schliessen: () -> Unit) {
+private class Bruecke(
+    private val ablage: Ablage, private val raumId: String?, private val name: String,
+    private var einfuegen: String?, private val eingefuegt: () -> Unit, private val neuesMoebel: () -> Unit, private val schliessen: () -> Unit,
+) {
+    private val haupt = Handler(Looper.getMainLooper())
+
     @JavascriptInterface
-    fun start(): String = ablage.auftrag(raumId, name, BASIS)
+    fun start(): String {
+        // Nur beim ersten Start einfügen, nicht noch einmal nach dem Neuaufbau durch ein Aufmaß.
+        val neu = einfuegen
+        einfuegen = null
+        if (neu != null) haupt.post(eingefuegt)
+        return ablage.auftrag(raumId, name, BASIS, neu)
+    }
+
+    @JavascriptInterface
+    fun neuesMoebel() {
+        haupt.post(neuesMoebel)
+    }
 
     @JavascriptInterface
     fun speichern(json: String) = try {
@@ -101,6 +117,6 @@ private class Bruecke(private val ablage: Ablage, private val raumId: String?, p
 
     @JavascriptInterface
     fun zurueck() {
-        Handler(Looper.getMainLooper()).post(schliessen)
+        haupt.post(schliessen)
     }
 }

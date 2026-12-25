@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit) {
+fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Unit) {
     val ctx = LocalContext.current
     val umfang = rememberCoroutineScope()
     val neu = remember { File(ctx.cacheDir, "neu/moebel.jpg") }
@@ -130,17 +130,16 @@ fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit) {
                         if (breite != null && hoehe != null && tiefe != null) umfang.launch {
                             speichert = true
                             val punkte = ecken.toList()
-                            val ok = withContext(Dispatchers.IO) {
+                            val id = withContext(Dispatchers.IO) {
                                 try {
                                     val front = entzerren(foto, punkte, breite, hoehe)
                                     ablage.moebelAnlegen(name, breite, hoehe, tiefe, mittlereFarbe(front)) { f -> f.outputStream().use { front.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
-                                    true
                                 } catch (_: IOException) {
-                                    false
+                                    null
                                 }
                             }
                             speichert = false
-                            if (ok) zurueck() else Toast.makeText(ctx, R.string.kopieren_fehler, Toast.LENGTH_LONG).show()
+                            if (id != null) gespeichert(id) else Toast.makeText(ctx, R.string.kopieren_fehler, Toast.LENGTH_LONG).show()
                         }
                     },
                     Modifier.fillMaxWidth().heightIn(min = 56.dp),
