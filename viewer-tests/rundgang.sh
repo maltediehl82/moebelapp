@@ -8,5 +8,6 @@ adb logcat -c
 adb shell am instrument -w app.moebelapp.test.test/androidx.test.runner.AndroidJUnitRunner | tee ergebnis.txt
 mkdir -p bilder
 adb pull /sdcard/Android/data/app.moebelapp.test/files/bilder/. bilder/
-adb logcat -d | grep -E "chromium|AndroidRuntime|moebelapp" | tail -200 | tee bilder/protokoll.txt | grep -E "CONSOLE|AndroidRuntime|ERROR|GL" | tail -60 | cut -c1-400
+adb logcat -d -b main,system,crash > bilder/protokoll.txt
+grep -E "Rundgang|Raumansicht|CONSOLE|chromium|cr_|WebView|lowmemorykiller|DEBUG  |F libc|sandboxed|AndroidRuntime: (FATAL|\s+at|Caused)" bilder/protokoll.txt | tail -90 | cut -c1-330
 grep -q "^OK (" ergebnis.txt

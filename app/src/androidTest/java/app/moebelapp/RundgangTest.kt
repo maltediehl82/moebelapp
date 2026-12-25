@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -37,14 +38,19 @@ class RundgangTest {
     private fun suche(v: View): WebView? = v as? WebView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { suche(g.getChildAt(it)) } }
 
     private fun js(code: String): String {
-        val fertig = CountDownLatch(1); var ergebnis = "null"
-        instr.runOnMainSync { suche(regel.activity.window.decorView)?.evaluateJavascript(code) { ergebnis = it; fertig.countDown() } ?: fertig.countDown() }
+        val fertig = CountDownLatch(1); var ergebnis = "keine Antwort"
+        instr.runOnMainSync { suche(regel.activity.window.decorView)?.evaluateJavascript(code) { ergebnis = it; fertig.countDown() } ?: run { ergebnis = "keine WebView"; fertig.countDown() } }
         fertig.await(20, TimeUnit.SECONDS); return ergebnis
     }
 
     private fun warte(code: String, sekunden: Int = 240) {
-        val ende = System.currentTimeMillis() + sekunden * 1000
-        while (js(code) != "true") { assertTrue("Zeit abgelaufen: $code | ${js(LAGE)}", System.currentTimeMillis() < ende); Thread.sleep(500) }
+        val beginn = System.currentTimeMillis(); var meldung = beginn
+        while (js(code) != "true") {
+            val jetzt = System.currentTimeMillis()
+            if (jetzt > meldung) { Log.i("Rundgang", "${(jetzt - beginn) / 1000} s: ${js(LAGE)}"); meldung = jetzt + 15_000 }
+            assertTrue("Zeit abgelaufen: $code", jetzt < beginn + sekunden * 1000); Thread.sleep(500)
+        }
+        Log.i("Rundgang", "nach ${(System.currentTimeMillis() - beginn) / 1000} s erfüllt: $code")
     }
 
     @Test fun beispielwohnungUmraeumen() {

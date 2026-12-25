@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -72,6 +73,7 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, zurueck: () -> Un
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
                         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                            Log.e("Raumansicht", "Darstellung beendet, Absturz: ${detail.didCrash()}")
                             web = null; schliessen(); return true
                         }
                     }
