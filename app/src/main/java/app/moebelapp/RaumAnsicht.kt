@@ -34,6 +34,7 @@ import java.io.File
 import java.io.IOException
 
 private const val BASIS = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
+private const val SEITE = "$BASIS/assets/viewer/index.html"
 
 /** Zeigt die 3D-Raumansicht aus `assets/viewer`. Sie bekommt nur Dateien der App zu sehen, nichts aus dem Netz. */
 @Composable
@@ -70,7 +71,8 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, einfuegen: String
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
                             lader.shouldInterceptRequest(request.url) ?: WebResourceResponse("text/plain", "utf-8", 404, "Nicht vorhanden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+                        // Alles sperren außer der Ansicht selbst: Nach einem Aufmaß lädt sie sich neu.
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.toString() != SEITE
 
                         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                             Log.e("Raumansicht", "Darstellung beendet, Absturz: ${detail.didCrash()}")
@@ -78,7 +80,7 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, einfuegen: String
                         }
                     }
                     addJavascriptInterface(Bruecke(ablage, raumId, name, einfuegen, eingefuegt, neuesMoebel) { schliessen() }, "MoebelApp")
-                    loadUrl("$BASIS/assets/viewer/index.html")
+                    loadUrl(SEITE)
                 }
                 web = w; w
             },

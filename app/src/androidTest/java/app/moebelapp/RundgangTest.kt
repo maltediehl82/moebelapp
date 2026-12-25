@@ -23,7 +23,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-private const val LAGE = "[location.href,document.readyState,document.getElementById('laden')?.textContent,!!window.MoebelApp,!!window.__pruef,navigator.userAgent,innerWidth+'x'+innerHeight].join(' | ')"
+private const val LAGE = "[window.alt,window.__pruef?.def()?.raum.hoehe,location.href,document.readyState,document.getElementById('laden')?.textContent,!!window.MoebelApp,!!window.__pruef,navigator.userAgent,innerWidth+'x'+innerHeight].join(' | ')"
 
 /** Geht auf einem echten Android durch die App und legt Bildschirmfotos ab. */
 @RunWith(AndroidJUnit4::class)
