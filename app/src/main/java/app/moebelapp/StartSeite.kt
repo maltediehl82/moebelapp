@@ -62,9 +62,11 @@ fun StartSeite(
             }
         },
         floatingActionButton = {
+            val beschriftung = stringResource(if (moebelReiter) R.string.neues_moebel else R.string.neuer_raum)
             ExtendedFloatingActionButton(
-                text = { Text(stringResource(if (moebelReiter) R.string.neues_moebel else R.string.neuer_raum)) },
-                icon = { Icon(painterResource(if (moebelReiter) R.drawable.ic_plus else R.drawable.ic_video), null) },
+                text = { Text(beschriftung) },
+                // Vorlesefunktionen beachten bei diesem Knopf nur das Symbol, nicht den Text.
+                icon = { Icon(painterResource(if (moebelReiter) R.drawable.ic_plus else R.drawable.ic_video), beschriftung) },
                 onClick = { if (moebelReiter) neuesMoebel() else neuerRaum = true },
             )
         },
