@@ -28,6 +28,17 @@
     <string name="raum_loeschen_frage">Raum mit allen Aufnahmen löschen?</string>
     <string name="aufnahme_loeschen_frage">Diese Aufnahme löschen?</string>
     <string name="moebel_loeschen_frage">Dieses Möbel löschen?</string>
+    <string name="sichern">Sichern</string>
+    <string name="laden">Laden</string>
+    <string name="sichern_titel">Räume sichern</string>
+    <string name="mit_aufnahmen">Videos und Fotos mitsichern (%1$s)</string>
+    <string name="sichern_text">Im nächsten Schritt wählst du den Ort: dein Handy oder deine Cloud, zum Beispiel Google Drive.</string>
+    <string name="ort_waehlen">Ort wählen</string>
+    <string name="sichern_fertig">Gesichert. Bei einem Cloud-Ordner kann das Hochladen noch etwas dauern.</string>
+    <string name="sichern_fehler">Das Sichern hat nicht geklappt. Prüfe den freien Speicher oder wähle einen anderen Ort.</string>
+    <string name="laden_fertig">Geladen: %1$s</string>
+    <string name="laden_fremd">Diese Datei ist keine Sicherung der Möbelapp.</string>
+    <string name="laden_fehler">Die Datei konnte nicht gelesen werden. Prüfe Verbindung und freien Speicher.</string>
     <string name="endgueltig">Das lässt sich nicht rückgängig machen.</string>
     <string name="keine_kamera">Auf diesem Gerät ist keine Kamera-App verfügbar.</string>
     <string name="kopieren_fehler">Die Aufnahme konnte nicht gespeichert werden. Prüfe, ob genug Speicher frei ist.</string>

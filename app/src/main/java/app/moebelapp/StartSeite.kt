@@ -21,11 +21,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,9 +54,22 @@ fun StartSeite(
     var moebel by remember { mutableStateOf(ablage.moebel()) }
     var neuerRaum by rememberSaveable { mutableStateOf(false) }
     var loeschen by remember { mutableStateOf<Moebel?>(null) }
+    var sichern by rememberSaveable { mutableStateOf(false) }
+    var laedt by remember { mutableStateOf(false) }
+    val laden = rememberLaden({ laedt = it }) { raeume = ablage.raeume(); moebel = ablage.moebel() }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(if (moebelReiter) R.string.moebel else R.string.raeume), style = MaterialTheme.typography.headlineMedium) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(if (moebelReiter) R.string.moebel else R.string.raeume), style = MaterialTheme.typography.headlineMedium) },
+                actions = {
+                    if (!moebelReiter) {
+                        TextButton(laden, enabled = !laedt) { Text(stringResource(R.string.laden)) }
+                        TextButton({ sichern = true }, enabled = !laedt) { Text(stringResource(R.string.sichern)) }
+                    }
+                },
+            )
+        },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(!moebelReiter, { reiter(false) }, { Icon(painterResource(R.drawable.ic_raum), null) }, label = { Text(stringResource(R.string.raeume)) })
@@ -76,6 +91,7 @@ fun StartSeite(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (laedt) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (!moebelReiter) {
                 item {
                     Karte(beispiel) {
@@ -119,6 +135,7 @@ fun StartSeite(
         }
     }
 
+    if (sichern) SichernDialog(ablage, null) { sichern = false }
     if (neuerRaum) NameDialog(schliessen = { neuerRaum = false }) { name -> neuerRaum = false; raum(ablage.raumAnlegen(name).id) }
     loeschen?.let { m ->
         LoeschDialog(stringResource(R.string.moebel_loeschen_frage), { loeschen = null }) {

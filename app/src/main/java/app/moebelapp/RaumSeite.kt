@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +65,7 @@ fun RaumSeite(ablage: Ablage, id: String, zurueck: () -> Unit, betreten: () -> U
     var raum by remember { mutableStateOf(ablage.raum(id)) }
     var kopiert by remember { mutableStateOf(false) }
     var loeschen by remember { mutableStateOf(false) }
+    var sichern by rememberSaveable { mutableStateOf(false) }
     var aufnahmeWeg by remember { mutableStateOf<File?>(null) }
     // Die Kamera-App kann unseren Prozess verdrängen, deshalb bleibt der Zielpfad gesichert.
     var ziel by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,7 +89,10 @@ fun RaumSeite(ablage: Ablage, id: String, zurueck: () -> Unit, betreten: () -> U
         TopAppBar(
             title = { Text(r.name) },
             navigationIcon = { IconButton(zurueck) { Icon(painterResource(R.drawable.ic_zurueck), stringResource(R.string.zurueck)) } },
-            actions = { IconButton({ loeschen = true }) { Icon(painterResource(R.drawable.ic_loeschen), stringResource(R.string.loeschen)) } },
+            actions = {
+                TextButton({ sichern = true }) { Text(stringResource(R.string.sichern)) }
+                IconButton({ loeschen = true }) { Icon(painterResource(R.drawable.ic_loeschen), stringResource(R.string.loeschen)) }
+            },
         )
     }) { rand ->
         LazyVerticalGrid(
@@ -130,6 +135,7 @@ fun RaumSeite(ablage: Ablage, id: String, zurueck: () -> Unit, betreten: () -> U
             }
         }
     }
+    if (sichern) SichernDialog(ablage, setOf(id)) { sichern = false }
     if (loeschen) LoeschDialog(stringResource(R.string.raum_loeschen_frage), { loeschen = false }) { ablage.raumLoeschen(id); zurueck() }
     aufnahmeWeg?.let { f -> LoeschDialog(stringResource(R.string.aufnahme_loeschen_frage), { aufnahmeWeg = null }) { f.delete(); raum = ablage.raum(id); aufnahmeWeg = null } }
 }

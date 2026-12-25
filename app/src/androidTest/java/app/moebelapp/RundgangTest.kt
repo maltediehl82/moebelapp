@@ -1,12 +1,14 @@
 package app.moebelapp
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -93,6 +95,23 @@ class RundgangTest {
         warte("!!window.__pruef && !document.getElementById('laden')")
         js("document.getElementById('zurueck').click()")
         regel.waitUntil(10_000) { regel.onAllNodes(hasContentDescription(a.getString(R.string.neuer_raum))).fetchSemanticsNodes().isNotEmpty() }
+
+        // Umgeräumte Beispielwohnung sichern, wieder laden und als eigenen Raum betreten
+        regel.onNodeWithText(a.getString(R.string.sichern)).performClick()
+        foto("6-sichern")
+        regel.onNodeWithText(a.getString(R.string.abbrechen)).performClick()
+        val datei = Uri.fromFile(File(a.cacheDir, "sicherung.zip"))
+        assertTrue(sichern(a, datei, listOf(Ablage.BEISPIEL), true, "Kopie"))
+        assertEquals(a.getString(R.string.laden_fertig, "Kopie"), laden(a, datei))
+        val kopie = Ablage(File(a.filesDir, "daten")).raeume().single()
+        regel.activityRule.scenario.recreate()
+        regel.onNode(hasText("Kopie")).performScrollTo().performClick()
+        regel.onNodeWithText(a.getString(R.string.raum_oeffnen)).performClick()
+        warte("!!window.__pruef && !document.getElementById('laden') && [...__pruef.teile.values()].some(t=>t.extra&&!t.weg)")
+        assertTrue(kopie.fertig)
+        js("document.getElementById('zurueck').click()")
+        regel.waitUntil(10_000) { regel.onAllNodes(hasText(a.getString(R.string.raum_oeffnen))).fetchSemanticsNodes().isNotEmpty() }
+        regel.onNodeWithContentDescription(a.getString(R.string.zurueck)).performClick()
 
         regel.onNodeWithContentDescription(a.getString(R.string.neuer_raum)).performClick()
         regel.onNodeWithText(a.getString(R.string.anlegen)).performClick()

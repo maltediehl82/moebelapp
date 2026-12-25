@@ -22,6 +22,10 @@ Offene Risiken: Rechenzeit und Speicher auf einfachen Handys, erfundene Rücksei
 
 `massstab.js` schätzt den Maßstab aus üblichen Höhen (Tür, Esstisch, Stuhl, Raum) mit einem gewichteten Median und legt danach eine Messlatte von einem Meter in den Raum. Bestätigt der Nutzer eine andere Strecke, wird die ganze Szene gleichmäßig vergrößert oder verkleinert. Eigene Möbel behalten ihre eingetragenen Maße. Der Faktor steht in `anordnung.json`, `szene.json` bleibt unverändert.
 
+## Sicherung
+
+Eine ZIP-Datei mit `sicherung.json` (Kennzeichen, Fassung) und den Ordnern `raeume/<id>` und `moebel/<id>`. Gespeichert und geöffnet wird über den Speicherdialog von Android. So stehen Gerätespeicher und alle eingerichteten Cloud-Dienste zur Wahl, ohne eigene Anmeldung, Schlüssel oder Server. Beim Laden wird nichts überschrieben, und nur Pfade nach diesem Schema werden ausgepackt.
+
 ## Format `szene.json`, Fassung 1
 
 Maße in Metern, y zeigt nach oben, der Grundriss liegt in x/z, `drehung` in Grad um die Hochachse. Beispiel: `app/src/main/assets/viewer/demo/szene.json`.
