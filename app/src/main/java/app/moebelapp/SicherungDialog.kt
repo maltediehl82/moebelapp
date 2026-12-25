@@ -60,7 +60,7 @@ fun SichernDialog(ablage: Ablage, vorgewaehlt: Set<String>?, schliessen: () -> U
     val ort = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) umfang.launch {
             laeuft = true
-            val ok = withContext(Dispatchers.IO + NonCancellable) { sichern(ctx, uri, gewaehlt, mitAufnahmen, beispiel) }
+            val ok = withContext(Dispatchers.IO + NonCancellable) { raeumeSichern(ctx, uri, gewaehlt, mitAufnahmen, beispiel) }
             laeuft = false
             Toast.makeText(ctx, if (ok) R.string.sichern_fertig else R.string.sichern_fehler, Toast.LENGTH_LONG).show()
             if (ok) schliessen()
@@ -111,7 +111,7 @@ fun rememberLaden(status: (Boolean) -> Unit, geladen: () -> Unit): () -> Unit {
     val oeffnen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) umfang.launch {
             status(true)
-            val meldung = withContext(Dispatchers.IO + NonCancellable) { laden(ctx, uri) }
+            val meldung = withContext(Dispatchers.IO + NonCancellable) { raeumeLaden(ctx, uri) }
             status(false)
             Toast.makeText(ctx, meldung, Toast.LENGTH_LONG).show()
             geladen()
@@ -127,7 +127,7 @@ fun rememberLaden(status: (Boolean) -> Unit, geladen: () -> Unit): () -> Unit {
     }
 }
 
-fun sichern(ctx: Context, uri: Uri, ids: Collection<String>, mitAufnahmen: Boolean, beispielName: String): Boolean = try {
+fun raeumeSichern(ctx: Context, uri: Uri, ids: Collection<String>, mitAufnahmen: Boolean, beispielName: String): Boolean = try {
     val szene = ctx.assets.open("viewer/demo/szene.json").use { it.readBytes() }
     // „wt“ kürzt eine vorhandene Datei, damit beim Überschreiben keine alten Reste bleiben.
     val ziel = ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Kein Zugriff")
@@ -139,7 +139,7 @@ fun sichern(ctx: Context, uri: Uri, ids: Collection<String>, mitAufnahmen: Boole
     false
 }
 
-fun laden(ctx: Context, uri: Uri): String = try {
+fun raeumeLaden(ctx: Context, uri: Uri): String = try {
     val quelle = ctx.contentResolver.openInputStream(uri) ?: throw IOException("Kein Zugriff")
     val namen = quelle.use { Sicherung(File(ctx.filesDir, "daten")).lesen(it) }
     ctx.getString(R.string.laden_fertig, namen.joinToString(", "))
