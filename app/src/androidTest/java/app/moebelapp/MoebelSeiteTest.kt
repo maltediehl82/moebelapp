@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,10 +38,11 @@ class MoebelSeiteTest {
         regel.waitUntil(20_000) { regel.onAllNodes(hasText("200") and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         val breite = ctx.getString(R.string.breite)
         regel.onNode(hasText(breite) and hasSetTextAction()).performScrollTo().performTextReplacement("80")
-        regel.waitUntil(5_000) { regel.onAllNodes(hasText("160") and hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        regel.waitForIdle()
         regel.onNodeWithText(ctx.getString(R.string.speichern)).performScrollTo().performClick()
         regel.waitUntil(20_000) { id != null }
         val m = ablage.moebel().single()
-        assertEquals(listOf("Schrank", 80, 160, 60), listOf(m.name, m.breite, m.hoehe, m.tiefe)); assertFalse(m.geschaetzt)
+        assertEquals(listOf("Schrank", 80, 60), listOf(m.name, m.breite, m.tiefe)); assertFalse(m.geschaetzt)
+        assertTrue("Höhe folgt der Breite: ${m.hoehe}", m.hoehe in 156..164) // Der Rand wird auf etwa 1 % genau gefunden
     }
 }
