@@ -26,12 +26,18 @@ h1{flex:1;min-width:0;margin:0;font-size:17px;font-weight:600;overflow:hidden;te
 #wmass,#agrund{color:#c5ced8;font-variant-numeric:tabular-nums}
 .tasten{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}.tasten button{flex:1 0 auto}.tasten button:not(.haupt){background:var(--linie)}
 body.aufmass #leiste,body.aufmass #stick,body.gewaehlt #leiste,body.gewaehlt #stick,body.von-oben #stick{display:none}
-dialog{border:0;padding:12px;color:var(--papier);background:var(--nacht);width:100%;max-width:560px;max-height:75vh;margin:auto auto 0;border-radius:24px 24px 0 0;overflow:auto}
+/* Bewusst ohne vh: Je nach Einbettung in Android ist diese Einheit null. */
+dialog{border:0;padding:12px 12px 0;color:var(--papier);background:var(--nacht);position:fixed;inset:auto 0 0 0;width:100%;max-width:560px;height:auto;max-height:85%;margin:0 auto;border-radius:24px 24px 0 0;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+#liste{overflow-y:auto;min-height:0;padding-bottom:16px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (orientation:landscape) and (max-height:560px){dialog{inset:0 0 0 auto;width:min(440px,70%);height:100%;max-height:100%;margin:0;border-radius:24px 0 0 24px}}
 dialog::backdrop{background:#0006}
 #liste button{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;text-align:left;padding:8px 10px;white-space:normal}
 #liste img,#liste i{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--linie);flex:none}
 #liste span{display:block;font-weight:400;color:#c5ced8;font-size:14px}#liste h2{font-size:15px;margin:16px 10px 4px;color:#c5ced8;font-weight:600}#liste p{margin:4px 10px 8px;color:#c5ced8}
+#liste .zurueck{display:grid;place-items:center;font:600 26px/1 system-ui}
 #hinweis{position:fixed;left:50%;top:68px;transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--papier);color:var(--nacht);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content}
 #hinweis.an{opacity:1}
 #laden{position:fixed;inset:0;display:grid;place-content:center;background:var(--nacht);padding:24px;text-align:center;font-size:18px}
 #liste .plus{display:grid;place-items:center;font:600 28px/1 system-ui;background:var(--gelb);color:var(--nacht)}
+#liste .plus.klein{font-size:16px}

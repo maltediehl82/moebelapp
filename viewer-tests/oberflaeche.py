@@ -42,6 +42,22 @@ with sync_playwright() as p:
     zug(punkt("sofa"), 400, 0); assert lage("sofa")[2] < 5.6 - .47, "Sofa ging durch die Wand"
     s.click("#rueckgaengig"); s.click("#wzu")
 
+    # Entferntes lässt sich in beliebiger Reihenfolge zurückholen, auch nach Neustart
+    for i in ("sessel", "lowboard", "tv", "bild1"): s.evaluate("i=>__pruef.waehle(__pruef.teile.get(i))", i); s.click("#weg")
+    s.reload(); s.wait_for_selector("#laden", state="detached", timeout=120000)
+    alt = lage("sessel"); hol = lambda n: (s.click("#neu"), s.click(f"#liste button:has(.zurueck):has-text('{n}')"), s.wait_for_timeout(150))
+    s.click("#neu"); assert s.locator("#liste .zurueck").count() == 4, "Liste der entfernten Gegenstände"; foto("4-entfernt"); s.click("#lzu")
+    hol("Sessel"); assert lage("sessel") == alt, "Sessel nicht am alten Platz"; s.click("#wzu")
+    hol("Fernseher"); assert lage("tv")[1] == 0, "Fernseher schwebt ohne Lowboard"; s.click("#wzu")
+    hol("Lowboard"); assert s.evaluate("()=>{const p=__pruef,t=p.teile.get('lowboard');return p.frei(t,t.x,t.z)}"), "Lowboard steckt in etwas"; s.click("#wzu")
+    hol("Wandbild"); s.click("#wzu"); s.click("#neu"); assert s.locator("#liste .zurueck").count() == 0; s.click("#lzu")
+    for w, h in ((360, 640), (780, 330), (412, 892)):
+        s.set_viewport_size({"width": w, "height": h}); s.click("#neu"); r = s.locator("#lager").bounding_box(); l = s.locator("#liste").bounding_box()
+        assert r["x"] >= 0 and r["y"] >= 0 and r["x"] + r["width"] <= w + 1 and r["y"] + r["height"] <= h + 1 and l["height"] > 200, f"Menü nicht ganz sichtbar bei {w}x{h}: {r}"
+        s.locator("#liste button").last.scroll_into_view_if_needed(); b2 = s.locator("#liste button").last.bounding_box(); assert b2["y"] + b2["height"] <= h, "Letzter Eintrag unerreichbar"
+        if w == 780: foto("4-quer")
+        s.click("#lzu")
+    s.click("#oben")
     s.click("#neu"); foto("4-lager"); s.click("text=Kleiderschrank"); s.wait_for_timeout(400)
     neu = s.evaluate("()=>{const p=__pruef,t=[...p.teile.values()].find(t=>t.extra);return p.frei(t,t.x,t.z)}"); assert neu, "Neuer Schrank steht im Weg"
     s.click("#wzu"); s.click("#oben"); s.click("#abend"); s.wait_for_timeout(400)

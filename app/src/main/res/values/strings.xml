@@ -33,7 +33,7 @@
     <string name="kopieren_fehler">Die Aufnahme konnte nicht gespeichert werden. Prüfe, ob genug Speicher frei ist.</string>
     <string name="wird_gespeichert">Aufnahmen werden gespeichert …</string>
     <string name="neues_moebel">Möbel hinzufügen</string>
-    <string name="keine_moebel">Noch keine Möbel. Fotografiere eins im Laden oder nimm ein Produktbild und trag die Maße ein. Es steht dann in Originalgröße in deinem Raum.</string>
+    <string name="keine_moebel">Noch keine Möbel. Fotografiere eins im Laden oder nimm ein Produktbild. Die App schätzt die Maße vor, du kannst sie berichtigen.</string>
     <string name="foto_aufnehmen">Foto aufnehmen</string>
     <string name="foto_auswaehlen">Bild auswählen</string>
     <string name="ecken_text">Zieh die vier Punkte auf die Ecken der Möbelfront. Schräge Fotos werden gerade gerückt.</string>
@@ -41,6 +41,9 @@
     <string name="breite">Breite (cm)</string>
     <string name="hoehe">Höhe (cm)</string>
     <string name="tiefe">Tiefe (cm)</string>
+    <string name="art_titel">Was ist es?</string>
+    <string name="geschaetzt">geschätzt</string>
+    <string name="schaetzung_text">Die Maße sind aus dem Bild und der Möbelart geschätzt. Kennst du Breite oder Höhe, trag sie ein. Das andere Maß passt sich an. Die genauen Werte stehen meist in der Produktbeschreibung.</string>
     <string name="mass_fehler">1 bis 600 cm</string>
     <string name="bild_fehler">Dieses Bild lässt sich nicht öffnen.</string>
     <string name="masse">%1$d × %2$d × %3$d cm</string>

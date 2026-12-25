@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -58,6 +59,8 @@ fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, einfuegen: String
             factory = { ctx ->
                 @SuppressLint("SetJavaScriptEnabled")
                 val w = WebView(ctx).apply {
+                    // Ohne feste Größe rechnet die WebView mit Bildschirmhöhe null, dann schrumpfen Menüs.
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     if (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
                     setBackgroundColor(ctx.getColor(R.color.nacht))
                     settings.javaScriptEnabled = true

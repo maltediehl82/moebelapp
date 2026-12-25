@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,26 +73,31 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Unit) {
+fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Unit, start: Uri? = null) {
     val ctx = LocalContext.current
     val umfang = rememberCoroutineScope()
     val neu = remember { File(ctx.cacheDir, "neu/moebel.jpg") }
-    var quelle by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var quelle by rememberSaveable { mutableStateOf(start) }
     var lauf by rememberSaveable { mutableStateOf(0) }
     var bild by remember { mutableStateOf<Bitmap?>(null) }
     val ecken = remember { mutableStateListOf(Offset(.12f, .12f), Offset(.88f, .12f), Offset(.88f, .88f), Offset(.12f, .88f)) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var b by rememberSaveable { mutableStateOf("") }
-    var h by rememberSaveable { mutableStateOf("") }
-    var t by rememberSaveable { mutableStateOf("") }
+    // `null` heißt: noch nichts eingetragen, die Schätzung gilt.
+    var eigenerName by rememberSaveable { mutableStateOf<String?>(null) }
+    var eigeneArt by rememberSaveable { mutableStateOf<MoebelArt?>(null) }
+    var eigenB by rememberSaveable { mutableStateOf<String?>(null) }
+    var eigenH by rememberSaveable { mutableStateOf<String?>(null) }
+    var eigenT by rememberSaveable { mutableStateOf<String?>(null) }
     var speichert by remember { mutableStateOf(false) }
 
     val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (neu.length() > 0) { quelle = Uri.fromFile(neu); lauf++ } }
     val auswahl = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) { quelle = it; lauf++ } }
     LaunchedEffect(quelle, lauf) {
         val q = quelle ?: return@LaunchedEffect
-        bild = withContext(Dispatchers.IO) { laden(ctx, q) }
-        if (bild == null) { quelle = null; Toast.makeText(ctx, R.string.bild_fehler, Toast.LENGTH_LONG).show() }
+        val neuesBild = withContext(Dispatchers.IO) { laden(ctx, q) }
+        val rand = neuesBild?.let { withContext(Dispatchers.Default) { umrissFinden(it) } }
+        if (rand != null) for ((i, p) in listOf(Offset(rand[0], rand[1]), Offset(rand[2], rand[1]), Offset(rand[2], rand[3]), Offset(rand[0], rand[3])).withIndex()) ecken[i] = p
+        bild = neuesBild
+        if (neuesBild == null) { quelle = null; Toast.makeText(ctx, R.string.bild_fehler, Toast.LENGTH_LONG).show() }
     }
 
     Scaffold(topBar = {
@@ -120,10 +128,23 @@ fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Un
                 OutlinedButton({ auswahl.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(stringResource(R.string.foto_auswaehlen)) }
             }
             if (foto != null) {
-                OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.moebel_name)) }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Mass(b, { b = it }, R.string.breite, Modifier.weight(1f)); Mass(h, { h = it }, R.string.hoehe, Modifier.weight(1f)); Mass(t, { t = it }, R.string.tiefe, Modifier.weight(1f))
+                val verhaeltnis = seitenverhaeltnis(ecken.map { Punkt((it.x * foto.width).toDouble(), (it.y * foto.height).toDouble()) }, foto.width, foto.height)
+                val art = eigeneArt ?: artRaten(eigenerName.orEmpty(), verhaeltnis)
+                val masse = masseSchaetzen(art, verhaeltnis, eigenB?.let(::zentimeter), eigenH?.let(::zentimeter))
+                val name = eigenerName ?: art.titel
+                val b = eigenB ?: "${masse.breite}"; val h = eigenH ?: "${masse.hoehe}"; val t = eigenT ?: "${masse.tiefe}"
+
+                Text(stringResource(R.string.art_titel), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in MoebelArt.entries) FilterChip(a == art, { eigeneArt = a }, { Text(a.titel) })
                 }
+                OutlinedTextField(name, { eigenerName = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.moebel_name)) }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Mass(b, eigenB == null, { eigenB = it }, R.string.breite, Modifier.weight(1f))
+                    Mass(h, eigenH == null, { eigenH = it }, R.string.hoehe, Modifier.weight(1f))
+                    Mass(t, eigenT == null, { eigenT = it }, R.string.tiefe, Modifier.weight(1f))
+                }
+                Text(stringResource(R.string.schaetzung_text), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val breite = zentimeter(b); val hoehe = zentimeter(h); val tiefe = zentimeter(t)
                 Button(
                     {
@@ -133,7 +154,7 @@ fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Un
                             val id = withContext(Dispatchers.IO) {
                                 try {
                                     val front = entzerren(foto, punkte, breite, hoehe)
-                                    ablage.moebelAnlegen(name, breite, hoehe, tiefe, mittlereFarbe(front)) { f -> f.outputStream().use { front.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+                                    ablage.moebelAnlegen(name, breite, hoehe, tiefe, mittlereFarbe(front), geschaetzt = eigenB == null && eigenH == null) { f -> f.outputStream().use { front.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
                                 } catch (_: IOException) {
                                     null
                                 }
@@ -151,11 +172,14 @@ fun MoebelSeite(ablage: Ablage, zurueck: () -> Unit, gespeichert: (String) -> Un
 }
 
 @Composable
-private fun Mass(wert: String, neu: (String) -> Unit, titel: Int, modifier: Modifier) {
+private fun Mass(wert: String, geschaetzt: Boolean, neu: (String?) -> Unit, titel: Int, modifier: Modifier) {
     val falsch = wert.isNotBlank() && zentimeter(wert) == null
     OutlinedTextField(
-        wert, { neu(it.take(6)) }, modifier, label = { Text(stringResource(titel), maxLines = 1) }, singleLine = true, isError = falsch,
-        supportingText = if (falsch) ({ Text(stringResource(R.string.mass_fehler)) }) else null,
+        wert, { neu(it.take(6)) },
+        // Ein geleertes Feld fällt beim Verlassen auf die Schätzung zurück.
+        modifier.onFocusChanged { if (!it.isFocused && wert.isBlank()) neu(null) },
+        label = { Text(stringResource(titel), maxLines = 1) }, singleLine = true, isError = falsch,
+        supportingText = { if (falsch) Text(stringResource(R.string.mass_fehler)) else if (geschaetzt) Text(stringResource(R.string.geschaetzt)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
 }
@@ -181,6 +205,15 @@ private fun EckenWaehler(bild: Bitmap, ecken: MutableList<Offset>, modifier: Mod
             for (q in p) { drawCircle(Nacht, 13.dp.toPx(), q); drawCircle(Zollstock, 10.dp.toPx(), q) }
         }
     }
+}
+
+/** Sucht das Möbel vor einfarbigem Hintergrund, wie bei Produktbildern üblich. */
+private fun umrissFinden(bild: Bitmap): FloatArray? {
+    val f = 256f / max(bild.width, bild.height)
+    val klein = if (f < 1) Bitmap.createScaledBitmap(bild, max(1, (bild.width * f).roundToInt()), max(1, (bild.height * f).roundToInt()), true) else bild
+    val p = IntArray(klein.width * klein.height)
+    klein.getPixels(p, 0, klein.width, 0, 0, klein.width, klein.height)
+    return umriss(p, klein.width, klein.height)
 }
 
 private fun laden(ctx: Context, uri: Uri): Bitmap? = try {

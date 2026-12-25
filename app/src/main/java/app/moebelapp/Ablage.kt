@@ -9,7 +9,7 @@ import java.util.UUID
 
 data class Raum(val id: String, val name: String, val angelegt: Long, val aufnahmen: List<File>, val fertig: Boolean)
 
-data class Moebel(val id: String, val name: String, val breite: Int, val hoehe: Int, val tiefe: Int, val farbe: String, val bild: File)
+data class Moebel(val id: String, val name: String, val breite: Int, val hoehe: Int, val tiefe: Int, val farbe: String, val bild: File, val geschaetzt: Boolean = false)
 
 /**
  * Alle Daten liegen als Dateien im privaten Speicher der App:
@@ -50,14 +50,14 @@ class Ablage(private val wurzel: File) {
 
     fun moebel(): List<Moebel> = moebel.unterordner().mapNotNull { ordner ->
         val j = File(ordner, "moebel.json").lesen() ?: return@mapNotNull null
-        Moebel(ordner.name, j.optString("name"), j.optInt("breite"), j.optInt("hoehe"), j.optInt("tiefe"), j.optString("farbe", "#B7B2A8"), File(ordner, "bild.jpg"))
+        Moebel(ordner.name, j.optString("name"), j.optInt("breite"), j.optInt("hoehe"), j.optInt("tiefe"), j.optString("farbe", "#B7B2A8"), File(ordner, "bild.jpg"), j.optBoolean("geschaetzt"))
     }.sortedBy { it.name.lowercase() }
 
-    fun moebelAnlegen(name: String, breite: Int, hoehe: Int, tiefe: Int, farbe: String, bildSchreiben: (File) -> Unit): String {
+    fun moebelAnlegen(name: String, breite: Int, hoehe: Int, tiefe: Int, farbe: String, geschaetzt: Boolean = false, bildSchreiben: (File) -> Unit): String {
         val id = neueId()
         val ordner = File(moebel, id).apply { mkdirs() }
         bildSchreiben(File(ordner, "bild.jpg"))
-        val j = JSONObject().put("name", name.trim()).put("breite", breite).put("hoehe", hoehe).put("tiefe", tiefe).put("farbe", farbe)
+        val j = JSONObject().put("name", name.trim()).put("breite", breite).put("hoehe", hoehe).put("tiefe", tiefe).put("farbe", farbe).put("geschaetzt", geschaetzt)
         File(ordner, "moebel.json").sichern(j.toString())
         return id
     }
@@ -68,7 +68,7 @@ class Ablage(private val wurzel: File) {
     fun auftrag(raumId: String?, name: String, basis: String, einfuegen: String? = null): String {
         val liste = JSONArray()
         for (m in moebel()) liste.put(
-            JSONObject().put("id", m.id).put("name", m.name).put("farbe", m.farbe).put("bild", "$basis/daten/moebel/${m.id}/bild.jpg")
+            JSONObject().put("id", m.id).put("name", m.name).put("farbe", m.farbe).put("geschaetzt", m.geschaetzt).put("bild", "$basis/daten/moebel/${m.id}/bild.jpg")
                 .put("masse", JSONArray(listOf(m.breite / 100.0, m.hoehe / 100.0, m.tiefe / 100.0))),
         )
         return JSONObject()

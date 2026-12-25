@@ -102,7 +102,7 @@ const stand = () => JSON.stringify({ version: 1, abend, massstab: { faktor: mass
 async function herstellen(json) {
   const s = JSON.parse(json);
   for (const [id, v] of Object.entries(s.teile)) { let t = teile.get(id); if (!t && v.d) { try { t = await anlegen(v.d, true); } catch { continue; } } if (t) { const { an, d, ...lage } = v; Object.assign(t, lage); setzen(t); schalte(t, an); } }
-  for (const t of teile.values()) if (t.extra && !s.teile[t.id]) { t.weg = true; setzen(t); }
+  for (const t of teile.values()) if (t.extra && !s.teile[t.id]) { if (gewaehlt === t) waehle(null); szene.remove(t.g); teile.delete(t.id); neuZeichnen(true); }
   if (gewaehlt?.weg) waehle(null); else waehle(gewaehlt); tageszeit(s.abend);
 }
 function merken() { verlauf.push(stand()); if (verlauf.length > 60) verlauf.shift(); $('rueckgaengig').disabled = false; }
@@ -121,7 +121,7 @@ function waehle(t) {
     for (let i = 0; i * 0.1 <= t.t; i++) { const l = i % 5 ? 0.04 : 0.09, z = -t.t / 2 + i * 0.1; P.push(s * b, 0, z, s * (b + l), 0, z); }
   }
   rahmen.geometry.dispose(); rahmen.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); t.g.add(rahmen); rahmen.position.y = 0.02;
-  const cm = (v) => Math.round(v * 100); $('wname').textContent = t.d.name; $('wmass').textContent = `${cm(t.b)} × ${cm(t.h)} × ${cm(t.t)} cm (B × H × T)`;
+  const cm = (v) => Math.round(v * 100); $('wname').textContent = t.d.name; $('wmass').textContent = `${cm(t.b)} × ${cm(t.h)} × ${cm(t.t)} cm (B × H × T)${t.d.geschaetzt ? ', geschätzt' : ''}`;
   $('links').hidden = $('rechts').hidden = t.halt === 'wand'; $('schalten').hidden = !t.g.userData.schalten; $('schalten').textContent = t.an ? 'Ausschalten' : 'Einschalten';
 }
 $('wzu').onclick = () => waehle(null); $('links').onclick = () => drehen(gewaehlt, 15 * GRAD); $('rechts').onclick = () => drehen(gewaehlt, -15 * GRAD);
@@ -129,15 +129,27 @@ $('schalten').onclick = () => { merken(); schalte(gewaehlt); fertig(); };
 $('weg').onclick = () => {
   const t = gewaehlt; merken(); t.weg = true; if (t.an) schalte(t, false); setzen(t);
   for (const k of [...teile.values()].filter((k) => k.auf === t.id)) { k.auf = null; k.y = 0; const p = G.freierPlatz([k.x, k.z], (x, z) => frei(k, x, z)); if (p) versetzen(k, ...p); }
-  waehle(null); fertig(); hinweis(`${t.d.name} entfernt. Mit Rückgängig kommt es zurück.`);
+  waehle(null); fertig(); hinweis(`${t.d.name} entfernt. Unter „Möbel hinzufügen“ holst du es zurück.`);
 };
+/** Holt einen entfernten Gegenstand zurück: an seinen alten Platz oder, falls der belegt ist, auf den nächsten freien. */
+function zurueckholen(t) {
+  $('lager').close(); const s = stand(), hoehe = (x, z) => { const u = t.klein ? unterlage(t, x, z) : null; return [u ? u.y + u.h : 0, u?.id ?? null]; };
+  if (t.halt !== 'wand') {
+    const p = G.freierPlatz([t.x, t.z], (x, z) => frei(t, x, z, t.w, t.halt === 'boden' ? hoehe(x, z)[0] : t.y));
+    if (!p) return hinweis(`Für ${t.d.name} ist gerade kein Platz frei.`);
+    [t.x, t.z] = p; if (t.halt === 'boden') [t.y, t.auf] = hoehe(...p);
+  }
+  verlauf.push(s); $('rueckgaengig').disabled = false; t.weg = false; setzen(t);
+  if (!vonOben) { blick.w = Math.atan2(ort.x - t.x, ort.z - t.z); blick.n = Math.max(-0.7, Math.atan2(t.y + t.h / 2 - AUGE, Math.hypot(t.x - ort.x, t.z - ort.z))); }
+  waehle(t); fertig(); hinweis(`${t.d.name} ist wieder da.`);
+}
 
 // ---------- Möbel hinzufügen ----------
 const VORRAT = [
   ['Kleiderschrank', 'schrank', [1.5, 2.1, 0.6], { farbe: '#eceae4', tueren: 3 }], ['Kommode', 'schrank', [1.2, 0.82, 0.45], { farbe: '#eceae4', front: '#a8733f' }, { ablage: true }], ['Bücherregal', 'regal', [0.8, 2.0, 0.3], { saat: 8 }],
   ['Zweisitzer', 'sofa', [1.65, 0.82, 0.9], { farbe: '#8b8f86' }], ['Sessel', 'sessel', [0.84, 0.82, 0.84], { farbe: '#7b3b34' }], ['Tisch', 'tisch', [1.4, 0.75, 0.8], {}, { ablage: true }], ['Stuhl', 'stuhl', [0.45, 0.86, 0.5], {}], ['Stehlampe', 'stehlampe', [0.42, 1.55, 0.42], {}, { funktion: 'licht' }], ['Zimmerpflanze', 'pflanze', [0.7, 1.2, 0.7], { saat: 4 }],
 ];
-const ausFoto = (m) => ({ name: m.name, masse: m.masse, bauart: 'foto', ablage: m.masse[1] < 1.3, optionen: { bild: m.bild, farbe: m.farbe } });
+const ausFoto = (m) => ({ name: m.name, masse: m.masse, geschaetzt: m.geschaetzt, bauart: 'foto', ablage: m.masse[1] < 1.3, optionen: { bild: m.bild, farbe: m.farbe } });
 async function hinzufuegen(d) {
   $('lager').close(); const vorn = vonOben ? [karte.x, karte.z] : [ort.x - Math.sin(blick.w) * 1.8, ort.z - Math.cos(blick.w) * 1.8];
   const s = stand(); let t;
@@ -147,16 +159,20 @@ async function hinzufuegen(d) {
   verlauf.push(s); $('rueckgaengig').disabled = false; versetzen(t, ...p); if (t.g.userData.schalten) schalte(t, false); waehle(t); fertig();
 }
 $('neu').onclick = () => {
-  if (!massstab.bestaetigt) { aufmassStart(); return hinweis('Leg zuerst den Maßstab fest, damit neue Möbel in der richtigen Größe erscheinen.'); }
+  const entfernt = [...teile.values()].filter((t) => t.weg);
+  if (!massstab.bestaetigt && !entfernt.length) { aufmassStart(); return hinweis('Leg zuerst den Maßstab fest, damit neue Möbel in der richtigen Größe erscheinen.'); }
   const L = $('liste'); L.replaceChildren(); const cm = (m) => m.map((v) => Math.round(v * 100)).join(' × ') + ' cm';
   const kopf = (t) => { const h = document.createElement('h2'); h.textContent = t; L.append(h); };
   const zeile = (name, masse, bild, f) => { const b = document.createElement('button'), i = document.createElement(bild ? 'img' : 'i'), d = document.createElement('div'), s = document.createElement('span'); if (bild) { i.src = bild; i.alt = ''; } d.append(name); s.textContent = cm(masse); d.append(s); b.append(i, d); b.onclick = f; L.append(b); return i; };
+  const knopf = (zeichen, art, titel, text, f) => { const b = document.createElement('button'), i = document.createElement('i'), d = document.createElement('div'), s = document.createElement('span'); i.textContent = zeichen; i.className = art; d.append(titel); s.textContent = text; d.append(s); b.append(i, d); b.onclick = f; L.append(b); };
+  if (entfernt.length) { kopf('Aus dem Raum entfernt'); for (const t of entfernt) knopf('↩', 'zurueck', t.d.name, `${cm([t.b, t.h, t.t])}, zurückholen`, () => zurueckholen(t)); }
+  $('lager').showModal(); L.scrollTop = 0;
+  if (!massstab.bestaetigt) { kopf('Neue Möbel'); return knopf('1 m', 'plus klein', 'Erst Maßstab festlegen', 'Dann erscheinen neue Möbel in der richtigen Größe', () => { $('lager').close(); aufmassStart(); }); }
   kopf('Eigene Möbel');
-  if (app?.neuesMoebel) { const b = document.createElement('button'), i = document.createElement('i'), d = document.createElement('div'), s = document.createElement('span'); i.textContent = '+'; i.className = 'plus'; d.append('Neues Möbel aus einem Bild'); s.textContent = 'Eigenes Foto oder Produktbild mit Maßen'; d.append(s); b.append(i, d); b.onclick = () => app.neuesMoebel(); L.append(b); }
+  if (app?.neuesMoebel) knopf('+', 'plus', 'Neues Möbel aus einem Bild', 'Eigenes Foto oder Produktbild, Maße werden geschätzt', () => app.neuesMoebel());
   else if (!auftrag.moebel.length) { const p = document.createElement('p'); p.textContent = 'Noch keine. In der App legst du sie aus einem Bild und den Maßen an.'; L.append(p); }
   for (const m of auftrag.moebel) zeile(m.name, m.masse, m.bild, () => hinzufuegen(ausFoto(m)));
   kopf('Beispielmöbel'); for (const [name, bauart, masse, optionen, mehr] of VORRAT) zeile(name, masse, null, () => hinzufuegen({ name, bauart, masse, optionen, ...mehr })).style.background = optionen.front || optionen.farbe || '#a8733f';
-  $('lager').showModal();
 };
 $('lzu').onclick = () => $('lager').close();
 
