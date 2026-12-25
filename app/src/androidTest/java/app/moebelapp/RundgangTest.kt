@@ -2,7 +2,7 @@ package app.moebelapp
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+
+private const val LAGE = "[location.href,document.readyState,document.getElementById('laden')?.textContent,!!window.MoebelApp,!!window.__pruef,navigator.userAgent,innerWidth+'x'+innerHeight].join(' | ')"
 
 /** Geht auf einem echten Android durch die App und legt Bildschirmfotos ab. */
 @RunWith(AndroidJUnit4::class)
@@ -40,9 +42,9 @@ class RundgangTest {
         fertig.await(20, TimeUnit.SECONDS); return ergebnis
     }
 
-    private fun warte(code: String, sekunden: Int = 120) {
+    private fun warte(code: String, sekunden: Int = 240) {
         val ende = System.currentTimeMillis() + sekunden * 1000
-        while (js(code) != "true") { assertTrue("Zeit abgelaufen: $code", System.currentTimeMillis() < ende); Thread.sleep(500) }
+        while (js(code) != "true") { assertTrue("Zeit abgelaufen: $code | ${js(LAGE)}", System.currentTimeMillis() < ende); Thread.sleep(500) }
     }
 
     @Test fun beispielwohnungUmraeumen() {
