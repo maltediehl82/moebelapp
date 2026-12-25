@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Raumansicht</title>
+<link rel="stylesheet" href="viewer.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+</head><body>
+<canvas id="bild" aria-label="3D-Ansicht des Raums"></canvas>
+<header>
+  <button id="zurueck" class="rund" aria-label="Zurück zur Übersicht"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="titel"></h1>
+  <button id="rueckgaengig" class="rund" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4"/></svg></button>
+</header>
+<nav id="leiste">
+  <button id="oben" aria-pressed="false">Von oben</button>
+  <button id="abend" aria-pressed="false">Abend</button>
+  <button id="neu" class="haupt">Möbel hinzufügen</button>
+</nav>
+<div id="stick" aria-hidden="true"><i></i></div>
+<section id="wahl" hidden aria-live="polite">
+  <div class="kopf"><div><b id="wname"></b><span id="wmass"></span></div><button id="wzu" class="rund" aria-label="Auswahl schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tasten"><button id="links" aria-label="15 Grad nach links drehen">↺ 15°</button><button id="rechts" aria-label="15 Grad nach rechts drehen">15° ↻</button><button id="schalten" class="haupt"></button><button id="weg">Entfernen</button></div>
+</section>
+<dialog id="lager"><div class="kopf"><b>Möbel hinzufügen</b><button id="lzu" class="rund" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="liste"></div></dialog>
+<div id="hinweis" role="status"></div>
+<div id="laden">Raum wird aufgebaut …</div>
+<script type="module" src="viewer.js"></script>
+</body></html>

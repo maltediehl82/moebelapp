@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "name": "Beispielwohnung",
+  "raum": {
+    "umriss": [[0, 0], [7.4, 0], [7.4, 3.3], [4.4, 3.3], [4.4, 5.6], [0, 5.6]],
+    "hoehe": 2.6,
+    "wandfarbe": "#e8e6e0",
+    "bodenfarbe": "#e0bd93",
+    "oeffnungen": [
+      { "wand": 5, "von": 1.1, "breite": 1.5, "unten": 0.12, "hoehe": 2.2, "art": "fenster" },
+      { "wand": 5, "von": 3.2, "breite": 1.5, "unten": 0.12, "hoehe": 2.2, "art": "fenster" },
+      { "wand": 1, "von": 0.9, "breite": 1.5, "unten": 0.9, "hoehe": 1.35, "art": "fenster" },
+      { "wand": 4, "von": 0.35, "breite": 0.95, "unten": 0, "hoehe": 2.05, "art": "tuer" }
+    ]
+  },
+  "start": { "x": 3.95, "z": 4.95, "blick": [2.75, 1.0, 1.0] },
+  "gegenstaende": [
+    { "id": "teppich", "name": "Teppich", "bauart": "teppich", "masse": [2.4, 0.012, 1.7], "position": [2.35, 0, 2.55], "drehung": 0, "farbe": "#c3bbab" },
+    { "id": "lowboard", "name": "Lowboard", "bauart": "schrank", "masse": [1.9, 0.46, 0.42], "position": [2.35, 0, 0.215], "drehung": 0, "ablage": true, "optionen": { "farbe": "#f0eee9", "front": "#b98550", "tueren": 3 } },
+    { "id": "tv", "name": "Fernseher", "bauart": "fernseher", "masse": [1.23, 0.77, 0.24], "position": [2.35, 0.46, 0.2], "drehung": 0, "klein": true, "funktion": "fernseher" },
+    { "id": "sofa", "name": "Sofa", "bauart": "sofa", "masse": [2.2, 0.84, 0.95], "position": [2.35, 0, 3.75], "drehung": 180, "optionen": { "farbe": "#46626a" } },
+    { "id": "sessel", "name": "Sessel", "bauart": "sessel", "masse": [0.84, 0.82, 0.84], "position": [0.8, 0, 2.2], "drehung": 65, "optionen": { "farbe": "#c08a3a" } },
+    { "id": "couchtisch", "name": "Couchtisch", "bauart": "tisch", "masse": [1.1, 0.4, 0.6], "position": [2.45, 0, 2.45], "drehung": 0, "ablage": true, "optionen": { "farbe": "#a8733f" } },
+    { "id": "vase", "name": "Vase", "bauart": "vase", "masse": [0.17, 0.27, 0.17], "position": [2.2, 0.4, 2.42], "drehung": 0, "klein": true },
+    { "id": "stehlampe", "name": "Stehlampe", "bauart": "stehlampe", "masse": [0.42, 1.55, 0.42], "position": [0.42, 0, 3.75], "drehung": 0, "funktion": "licht" },
+    { "id": "pflanze", "name": "Zimmerpflanze", "bauart": "pflanze", "masse": [0.75, 1.35, 0.75], "position": [0.55, 0, 0.5], "drehung": 0 },
+    { "id": "regal", "name": "Bücherregal", "bauart": "regal", "masse": [1.0, 2.0, 0.3], "position": [4.05, 0, 0.155], "drehung": 0, "ablage": true },
+    { "id": "esstisch", "name": "Esstisch", "bauart": "tisch", "masse": [1.6, 0.75, 0.9], "position": [6.0, 0, 1.7], "drehung": 0, "ablage": true },
+    { "id": "stuhl1", "name": "Stuhl", "bauart": "stuhl", "masse": [0.45, 0.86, 0.5], "position": [5.6, 0, 0.98], "drehung": 0 },
+    { "id": "stuhl2", "name": "Stuhl", "bauart": "stuhl", "masse": [0.45, 0.86, 0.5], "position": [6.4, 0, 0.98], "drehung": 0 },
+    { "id": "stuhl3", "name": "Stuhl", "bauart": "stuhl", "masse": [0.45, 0.86, 0.5], "position": [5.6, 0, 2.42], "drehung": 180 },
+    { "id": "stuhl4", "name": "Stuhl", "bauart": "stuhl", "masse": [0.45, 0.86, 0.5], "position": [6.4, 0, 2.42], "drehung": 180 },
+    { "id": "haengelampe", "name": "Hängelampe", "bauart": "haengelampe", "masse": [0.48, 1.0, 0.48], "position": [6.0, 1.6, 1.7], "drehung": 0, "halt": "decke", "funktion": "licht" },
+    { "id": "bild1", "name": "Wandbild", "bauart": "bild", "masse": [0.7, 0.95, 0.03], "position": [6.0, 1.05, 0.016], "drehung": 0, "halt": "wand" },
+    { "id": "bild2", "name": "Wandbild", "bauart": "bild", "masse": [0.6, 0.6, 0.03], "position": [1.9, 1.35, 5.584], "drehung": 180, "halt": "wand", "optionen": { "motiv": 1 } }
+  ]
+}

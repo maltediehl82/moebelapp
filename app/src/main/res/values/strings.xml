@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Möbelapp</string>
+    <string name="raeume">Räume</string>
+    <string name="moebel">Möbel</string>
+    <string name="zurueck">Zurück</string>
+    <string name="abbrechen">Abbrechen</string>
+    <string name="loeschen">Löschen</string>
+    <string name="speichern">Speichern</string>
+    <string name="beispiel">Beispielwohnung</string>
+    <string name="beispiel_text">Zum Ausprobieren: umräumen, Lampen und Fernseher einschalten, eigene Möbel dazustellen.</string>
+    <string name="neuer_raum">Raum aufnehmen</string>
+    <string name="raum_name">Name des Raums</string>
+    <string name="raum_vorschlag">Wohnzimmer</string>
+    <string name="anlegen">Anlegen</string>
+    <string name="keine_raeume">Noch kein eigener Raum. Nimm ein Video auf, in dem jede Wand und jedes Möbel einmal zu sehen ist.</string>
+    <string name="tipps_titel">So gelingt die Aufnahme</string>
+    <string name="tipp_1">Alle Lampen an, Vorhänge auf. Das Licht während der Aufnahme nicht ändern.</string>
+    <string name="tipp_2">Langsam an den Wänden entlanggehen und dabei zur Raummitte filmen. Danach einmal andersherum.</string>
+    <string name="tipp_3">Um jedes größere Möbel ein Stück herumgehen, damit auch die Seiten zu sehen sind.</string>
+    <string name="tipp_4">Zum Schluss Decke, Boden und Raumecken zeigen. Zwei bis vier Minuten reichen.</string>
+    <string name="video_aufnehmen">Video aufnehmen</string>
+    <string name="auswaehlen">Fotos oder Videos auswählen</string>
+    <string name="aufnahmen">Aufnahmen</string>
+    <string name="stand_wartet">Die Umwandlung in ein 3D-Modell gibt es in dieser Testfassung noch nicht. Deine Aufnahmen bleiben auf dem Handy gespeichert.</string>
+    <string name="stand_fertig">3D-Modell ist fertig</string>
+    <string name="raum_oeffnen">Raum betreten</string>
+    <string name="raum_loeschen_frage">Raum mit allen Aufnahmen löschen?</string>
+    <string name="aufnahme_loeschen_frage">Diese Aufnahme löschen?</string>
+    <string name="moebel_loeschen_frage">Dieses Möbel löschen?</string>
+    <string name="endgueltig">Das lässt sich nicht rückgängig machen.</string>
+    <string name="keine_kamera">Auf diesem Gerät ist keine Kamera-App verfügbar.</string>
+    <string name="kopieren_fehler">Die Aufnahme konnte nicht gespeichert werden. Prüfe, ob genug Speicher frei ist.</string>
+    <string name="wird_gespeichert">Aufnahmen werden gespeichert …</string>
+    <string name="neues_moebel">Möbel hinzufügen</string>
+    <string name="keine_moebel">Noch keine Möbel. Fotografiere eins im Laden oder nimm ein Produktbild und trag die Maße ein. Es steht dann in Originalgröße in deinem Raum.</string>
+    <string name="foto_aufnehmen">Foto aufnehmen</string>
+    <string name="foto_auswaehlen">Bild auswählen</string>
+    <string name="ecken_text">Zieh die vier Punkte auf die Ecken der Möbelfront. Schräge Fotos werden gerade gerückt.</string>
+    <string name="moebel_name">Bezeichnung</string>
+    <string name="breite">Breite (cm)</string>
+    <string name="hoehe">Höhe (cm)</string>
+    <string name="tiefe">Tiefe (cm)</string>
+    <string name="mass_fehler">1 bis 600 cm</string>
+    <string name="bild_fehler">Dieses Bild lässt sich nicht öffnen.</string>
+    <string name="masse">%1$d × %2$d × %3$d cm</string>
+    <plurals name="anzahl_aufnahmen">
+        <item quantity="one">%d Aufnahme</item>
+        <item quantity="other">%d Aufnahmen</item>
+    </plurals>
+</resources>

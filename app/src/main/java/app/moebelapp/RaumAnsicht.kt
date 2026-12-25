@@ -1,0 +1,104 @@
+package app.moebelapp
+
+import android.annotation.SuppressLint
+import android.content.pm.ApplicationInfo
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+
+private const val BASIS = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
+
+/** Zeigt die 3D-Raumansicht aus `assets/viewer`. Sie bekommt nur Dateien der App zu sehen, nichts aus dem Netz. */
+@Composable
+fun RaumAnsicht(ablage: Ablage, raumId: String?, name: String, zurueck: () -> Unit) {
+    var web by remember { mutableStateOf<WebView?>(null) }
+    val schliessen by rememberUpdatedState(zurueck)
+    val dunkel = isSystemInDarkTheme()
+    val fenster = LocalActivity.current?.window
+
+    // Heller Text in den Systemleisten, solange der dunkle Hintergrund zu sehen ist.
+    DisposableEffect(fenster, dunkel) {
+        val leisten = fenster?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        leisten?.isAppearanceLightStatusBars = false; leisten?.isAppearanceLightNavigationBars = false
+        onDispose { leisten?.isAppearanceLightStatusBars = !dunkel; leisten?.isAppearanceLightNavigationBars = !dunkel }
+    }
+    BackHandler { web?.evaluateJavascript("!!(window.zurueckTaste&&window.zurueckTaste())") { if (it != "true") schliessen() } ?: schliessen() }
+
+    Box(Modifier.fillMaxSize().background(Nacht).safeDrawingPadding()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                @SuppressLint("SetJavaScriptEnabled")
+                val w = WebView(ctx).apply {
+                    if (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
+                    setBackgroundColor(ctx.getColor(R.color.nacht))
+                    settings.javaScriptEnabled = true
+                    settings.allowContentAccess = false
+                    settings.textZoom = 100
+                    val lader = WebViewAssetLoader.Builder()
+                        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                        .addPathHandler("/daten/", WebViewAssetLoader.InternalStoragePathHandler(ctx, File(ctx.filesDir, "daten").apply { mkdirs() }))
+                        .build()
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
+                            lader.shouldInterceptRequest(request.url) ?: WebResourceResponse("text/plain", "utf-8", 404, "Nicht vorhanden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+                        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                            web = null; schliessen(); return true
+                        }
+                    }
+                    addJavascriptInterface(Bruecke(ablage, raumId, name) { schliessen() }, "MoebelApp")
+                    loadUrl("$BASIS/assets/viewer/index.html")
+                }
+                web = w; w
+            },
+            onRelease = { it.destroy() },
+        )
+    }
+}
+
+/** Von JavaScript aufgerufen, läuft auf einem eigenen Thread der WebView. */
+private class Bruecke(private val ablage: Ablage, private val raumId: String?, private val name: String, private val schliessen: () -> Unit) {
+    @JavascriptInterface
+    fun start(): String = ablage.auftrag(raumId, name, BASIS)
+
+    @JavascriptInterface
+    fun speichern(json: String) = try {
+        ablage.anordnungSichern(raumId ?: Ablage.BEISPIEL, json)
+    } catch (_: IOException) {
+        // Voller Speicher: Der vorige Stand bleibt erhalten.
+    }
+
+    @JavascriptInterface
+    fun zurueck() {
+        Handler(Looper.getMainLooper()).post(schliessen)
+    }
+}

@@ -1,0 +1,74 @@
+package app.moebelapp
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.compose.ui.geometry.Offset
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Geht auf einem echten Android durch die App und legt Bildschirmfotos ab. */
+@RunWith(AndroidJUnit4::class)
+class RundgangTest {
+    @get:Rule val regel = createAndroidComposeRule<MainActivity>()
+    private val instr = InstrumentationRegistry.getInstrumentation()
+
+    private fun foto(name: String) {
+        regel.waitForIdle(); Thread.sleep(1500)
+        val ordner = File(instr.targetContext.getExternalFilesDir(null), "bilder").apply { mkdirs() }
+        instr.uiAutomation.takeScreenshot()?.let { b -> File(ordner, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
+    private fun suche(v: View): WebView? = v as? WebView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { suche(g.getChildAt(it)) } }
+
+    private fun js(code: String): String {
+        val fertig = CountDownLatch(1); var ergebnis = "null"
+        instr.runOnMainSync { suche(regel.activity.window.decorView)?.evaluateJavascript(code) { ergebnis = it; fertig.countDown() } ?: fertig.countDown() }
+        fertig.await(20, TimeUnit.SECONDS); return ergebnis
+    }
+
+    private fun warte(code: String, sekunden: Int = 120) {
+        val ende = System.currentTimeMillis() + sekunden * 1000
+        while (js(code) != "true") { assertTrue("Zeit abgelaufen: $code", System.currentTimeMillis() < ende); Thread.sleep(500) }
+    }
+
+    @Test fun beispielwohnungUmraeumen() {
+        val a = regel.activity
+        val front = entzerren(
+            Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF227755.toInt()) },
+            listOf(Offset(.1f, .1f), Offset(.9f, .2f), Offset(.9f, .8f), Offset(.1f, .9f)), 90, 180,
+        )
+        assertEquals(700, front.width); assertEquals(0xFF227755.toInt(), front.getPixel(350, 700))
+        Ablage(File(a.filesDir, "daten")).moebelAnlegen("Testschrank", 90, 180, 40, "#227755") { f -> f.outputStream().use { front.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+
+        foto("1-start")
+        regel.onNodeWithText(a.getString(R.string.beispiel)).performClick()
+        warte("!!window.__pruef && !document.getElementById('laden')")
+        foto("2-raum")
+        js("document.getElementById('neu').click()")
+        js("[...document.querySelectorAll('#liste button')].find(b=>b.textContent.includes('Testschrank')).click()")
+        warte("[...__pruef.teile.values()].some(t=>t.extra&&!!t.g.children.find(k=>k.material&&k.material.map&&k.material.map.image&&k.material.map.image.width===700))", 30)
+        foto("3-schrank")
+        assertTrue(File(a.filesDir, "daten/raeume/beispiel/anordnung.json").readText().contains("Testschrank"))
+        js("document.getElementById('wzu').click();document.getElementById('zurueck').click()")
+        regel.waitUntil(10_000) { regel.onAllNodes(hasText(a.getString(R.string.neuer_raum))).fetchSemanticsNodes().isNotEmpty() }
+
+        regel.onNodeWithText(a.getString(R.string.neuer_raum)).performClick()
+        regel.onNodeWithText(a.getString(R.string.anlegen)).performClick()
+        foto("4-aufnahme")
+        regel.onNodeWithText(a.getString(R.string.video_aufnehmen)).assertExists()
+    }
+}

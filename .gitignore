@@ -1,0 +1,14 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# Schlüssel für den Play Store dürfen nie eingecheckt werden
+*.jks
+*.keystore
+!signatur/test.keystore
+ergebnis.txt
+bilder/
+__pycache__/
