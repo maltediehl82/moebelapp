@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "app.moebelapp"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         // Nach der ersten Veröffentlichung im Play Store lässt sich diese Kennung nicht mehr ändern.
