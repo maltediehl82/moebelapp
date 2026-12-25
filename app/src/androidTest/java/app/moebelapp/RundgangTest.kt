@@ -70,6 +70,7 @@ class RundgangTest {
         warte("!!window.__pruef && !document.getElementById('laden')")
         foto("2-raum")
         js("document.getElementById('neu').click()")
+        throw AssertionError("MENUE " + js("(()=>{const r=document.getElementById('lager').getBoundingClientRect(),e=document.createElement('div');e.style.cssText='position:fixed;height:100vh';document.body.append(e);return [r.x,r.y,r.width,r.height,innerWidth,innerHeight,'100vh='+e.offsetHeight].join()})()"))
         js("[...document.querySelectorAll('#liste button')].find(b=>b.textContent.includes('Testschrank')).click()")
         warte("[...__pruef.teile.values()].some(t=>t.extra&&!!t.g.children.find(k=>k.material&&k.material.map&&k.material.map.image&&k.material.map.image.width===700))", 30)
         foto("3-schrank")
