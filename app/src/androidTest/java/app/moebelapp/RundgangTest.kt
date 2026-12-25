@@ -45,6 +45,7 @@ class RundgangTest {
 
     private fun warte(code: String, sekunden: Int = 240) {
         val beginn = System.currentTimeMillis(); var meldung = beginn
+        regel.waitForIdle() // Die Testuhr zeichnet die neue Seite sonst nicht.
         while (js(code) != "true") {
             val jetzt = System.currentTimeMillis()
             if (jetzt > meldung) { Log.i("Rundgang", "${(jetzt - beginn) / 1000} s: ${js(LAGE)}"); meldung = jetzt + 15_000 }
