@@ -67,7 +67,7 @@ class Umwandlung(private val netze: Netze, private val fortschritt: (Double) -> 
         // Nullpunkt in die Ecke des Raums legen
         val nx = plan0.ecken.minOf { it[0] }; val nz = plan0.ecken.minOf { it[1] }; val plan = plan0.verschoben(-nx, -nz)
         for (a in b) a.ort = a.ort - v(nx, 0.0, nz); for (q in k.raumpunkte) q.x = q.x - v(nx, 0.0, nz); for (q in punkte) { q.x[0] -= nx; q.x[2] -= nz }
-        val stuecke = stueckeOrdnen(stueckeSammeln(b, plan, hoehe, { a, x -> projiziere(a, x, k)?.let { p -> doubleArrayOf(p[0], p[1], p[2], entfernung(a, p)) } }) { a, u, v -> val p = doubleArrayOf(u * a.b, v * a.h); mal(a.dreh, k.strahl(a, p) * entfernung(a, doubleArrayOf(u, v))) + a.ort }, plan, hoehe); weiter(0.87)
+        val stuecke = stueckeOrdnen(stueckeSammeln(b, plan, hoehe, { a, x -> projiziere(a, x, k)?.let { p -> doubleArrayOf(p[0], p[1], p[2], entfernung(a, p)) } }) { a, u, v -> val p = doubleArrayOf(u * a.b, v * a.h); mal(a.dreh, k.strahl(a, p) * entfernung(a, doubleArrayOf(u, v))) + a.ort }, plan, hoehe, wenige); weiter(0.87)
 
         val o = Oberflaechen(b, laden, k.f, k.verzug, entfernung); o.lichtAngleichen(k.raumpunkte, punkte.filter { !it.anModell && abs(it.n[1]) < 0.3 && it.x[1] > 1.0 }); weiter(0.89)
         ziel.mkdirs(); ziel.listFiles()?.forEach { if (it.extension == "jpg") it.delete() }
@@ -81,7 +81,7 @@ class Umwandlung(private val netze: Netze, private val fortschritt: (Double) -> 
             weiter(0.89 + 0.06 * (i + 1) / plan.waende.size)
         }
         val x0 = plan.ecken.minOf { it[0] }; val x1 = plan.ecken.maxOf { it[0] }; val z0 = plan.ecken.minOf { it[1] }; val z1 = plan.ecken.maxOf { it[1] }
-        val tepp = stuecke.filter { it.sorte == Sorte.TEPPICH }; val bod = o.flaeche(v(x0, 0.0, z0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0), x1 - x0, z1 - z0, 55.0, oben, true, 5, steht, if (wenige) 1 else 3) { x, z -> !plan.innen(x0 + x, z0 + z) || tepp.any { x0 + x in it.lo[0]..it.hi[0] && z0 + z in it.lo[2]..it.hi[2] } }
+        val tepp = stuecke.filter { it.sorte == Sorte.TEPPICH }; val bod = o.flaeche(v(x0, 0.0, z0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0), x1 - x0, z1 - z0, 55.0, oben, true, 5, steht, if (wenige) 1 else 2, true) { x, z -> !plan.innen(x0 + x, z0 + z) || tepp.any { x0 + x in it.lo[0]..it.hi[0] && z0 + z in it.lo[2]..it.hi[2] } }
 
         val g = JSONArray(); val zaehler = HashMap<String, Int>()
         for (q in stuecke.sortedBy { it.klein }) {
@@ -102,7 +102,7 @@ class Umwandlung(private val netze: Netze, private val fortschritt: (Double) -> 
         }
         weiter(0.98)
         val raum = JSONObject().put("umriss", JSONArray(plan.ecken.map { zahlen(it[0], it[1]) })).put("hoehe", rund(hoehe)).put("wandfarbe", "#e6dfd4").put("bodenfarbe", "#d8c4a8").put("oeffnungen", JSONArray()).put("wandbilder", wandbilder)
-        bod?.let { (m, voll) -> if (voll > 0.15) raum.put("bodenbild", JSONObject().put("datei", sichere(m, "boden")).put("breite", rund(x1 - x0)).put("tiefe", rund(z1 - z0)).put("x", rund(x0)).put("z", rund(z0)).put("ganz", true)) }
+        bod?.let { (m, voll) -> if (voll > 0.03) raum.put("bodenbild", JSONObject().put("datei", sichere(m, "boden")).put("breite", rund(x1 - x0)).put("tiefe", rund(z1 - z0)).put("x", rund(x0)).put("z", rund(z0)).put("ganz", true)) }
         val hinweise = JSONArray(); for (l in plan.luecken) hinweise.put(JSONObject().put("art", "wand").put("wand", l.wand).put("von", rund(l.von)).put("bis", rund(l.bis)))
         if (verbunden < anzahl) hinweise.put(JSONObject().put("art", "bilder").put("anzahl", anzahl - verbunden))
         // Standplatz: freie Stelle auf dem Weg der Kamera, Blick zur Raummitte

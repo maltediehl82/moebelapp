@@ -84,7 +84,7 @@ internal fun stueckeSammeln(bilder: List<Aufnahme>, plan: Grundriss, hoehe: Doub
 }
 
 /** Bringt Funde in eine glaubwürdige Form: an Wand oder Boden, mit üblichen Maßen, ohne Überschneidungen. */
-internal fun stueckeOrdnen(roh: List<Stueck>, plan: Grundriss, hoehe: Double): List<Stueck> {
+internal fun stueckeOrdnen(roh: List<Stueck>, plan: Grundriss, hoehe: Double, wenige: Boolean): List<Stueck> {
     val fertig = ArrayList<Stueck>(); val mx = plan.ecken.map { it[0] }.average(); val mz = plan.ecken.map { it[1] }.average()
     fun naechsteWand(s: Stueck) = plan.waende.filter { w -> val u = w.stelle(s.mitte[0], s.mitte[2]); u > -0.1 && u < w.laenge + 0.1 }.minByOrNull { w -> abs(w.abstand(s.mitte[0], s.mitte[2])) }
     fun setze(s: Stueck, b: Double, t: Double, w: Wand?, anWand: Boolean) {
@@ -105,6 +105,7 @@ internal fun stueckeOrdnen(roh: List<Stueck>, plan: Grundriss, hoehe: Double): L
             }
             Sorte.TEPPICH -> { s.front = doubleArrayOf(0.0, 1.0); val b = dx.coerceIn(g.b); val t = dz.coerceIn(g.t); val m = s.mitte; s.lo = v(m[0] - b / 2, 0.0, m[2] - t / 2); s.hi = v(m[0] + b / 2, 0.012, m[2] + t / 2) }
             Sorte.LAMPE -> {
+                if (wenige && s.bilder.size < 2 && s.sicher < 0.88) continue // Kugeln und Schalen sehen auf einem einzelnen Foto leicht wie Lampen aus
                 val b = max(dx, dz).coerceIn(g.b); val tisch = fertig.firstOrNull { it.sorte in setOf(Sorte.TISCH, Sorte.SCHRANK, Sorte.NACHTTISCH, Sorte.KLAVIER) && s.mitte[0] in it.lo[0] - 0.05..it.hi[0] + 0.05 && s.mitte[2] in it.lo[2] - 0.05..it.hi[2] + 0.05 }; val m = s.mitte
                 s.lo[0] = m[0] - b / 2; s.hi[0] = m[0] + b / 2; s.lo[2] = m[2] - b / 2; s.hi[2] = m[2] + b / 2
                 if (s.lo[1] > 1.15 && (abst > 0.45 || s.hi[1] > hoehe - 0.35)) { s.halt = "decke"; s.hi[1] = hoehe - 0.002; s.titel = "Hängelampe" }

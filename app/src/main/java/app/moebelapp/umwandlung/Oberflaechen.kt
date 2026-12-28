@@ -48,7 +48,7 @@ internal class Oberflaechen(private val bilder: List<Aufnahme>, private val farb
      * Fläche in Raumkoordinaten: [o] linke obere Ecke, [u] nach rechts, [w] nach unten. Verdeckte Stellen erkennt
      * die Entfernungskarte; sie werden aus der Umgebung aufgefüllt. [aus] nimmt Bereiche von vornherein heraus.
      */
-    fun flaeche(o: V, u: V, w: V, b: Double, h: Double, ppm: Double, n: V, streng: Boolean, hoechstens: Int = 5, davor: List<Stueck> = emptyList(), mindestens: Int = 1, aus: (Double, Double) -> Boolean = { _, _ -> false }): Pair<Mat, Double>? {
+    fun flaeche(o: V, u: V, w: V, b: Double, h: Double, ppm: Double, n: V, streng: Boolean, hoechstens: Int = 5, davor: List<Stueck> = emptyList(), mindestens: Int = 1, grundton: Boolean = false, aus: (Double, Double) -> Boolean = { _, _ -> false }): Pair<Mat, Double>? {
         val pb = max(8, (b * ppm).toInt()); val ph = max(8, (h * ppm).toInt()); val summe = Array(pb * ph) { null as ArrayList<FloatArray>? }
         // Beste Ansichten: nah, senkrecht, viel von der Fläche im Bild
         val guete = bilder.filter { it.dabei }.map { a -> var s = 0.0; for (j in 0..5) for (i in 0..9) { val x = o + u * (b * (i + 0.5) / 10) + w * (h * (j + 0.5) / 6); val p = projiziere(a, x) ?: continue; val r = a.ort - x; val d = laenge(r); val k = punkt(r, n) / d; if (k < 0.12) continue; val e = entf(a, p); if (streng && abs(e - p[2]) > 0.12 + 0.14 * p[2]) continue; s += k / (0.4 + d) }; a to s }.filter { it.second > 0.02 }.sortedByDescending { it.second }.take(if (streng) 14 else 1)
@@ -60,7 +60,16 @@ internal class Oberflaechen(private val bilder: List<Aufnahme>, private val farb
         }
         val roh = ByteArray(pb * ph * 3); val da = ByteArray(pb * ph); var voll = 0
         for (k in summe.indices) { val l = summe[k] ?: continue; if (l.size < mindestens) continue; voll++; da[k] = 1; val m = l[if (l.size < 3) 0 else l.indices.sortedBy { l[it][0] + l[it][1] + l[it][2] }[l.size / 2]]; for (z in 0..2) roh[k * 3 + z] = m[z].coerceIn(0f, 255f).toInt().toByte() }
-        if (voll == 0) return null; val bild = Mat(ph, pb, CvType.CV_8UC3); bild.put(0, 0, roh); return auffuellen(bild, da) to voll.toDouble() / summe.size
+        if (voll == 0) return null; val bild = Mat(ph, pb, CvType.CV_8UC3); bild.put(0, 0, roh); val fertig = auffuellen(bild, da)
+        if (grundton) beruhigen(fertig, da, (0.2 * ppm).toFloat()); return fertig to voll.toDouble() / summe.size
+    }
+
+    /** Große ungesehene Stellen bekommen den mittleren Ton der Fläche statt verlaufener Ränder. */
+    private fun beruhigen(bild: Mat, da: ByteArray, weit: Float) {
+        val n = da.size; val m = Mat(bild.rows(), bild.cols(), CvType.CV_8UC1); m.put(0, 0, ByteArray(n) { if (da[it].toInt() == 0) 1 else 0 }); val e = Mat(); Imgproc.distanceTransform(m, e, Imgproc.DIST_L2, 3); val d = FloatArray(n); e.get(0, 0, d); val b = ByteArray(n * 3); bild.get(0, 0, b)
+        val ton = IntArray(3) { z -> val l = ArrayList<Int>(); for (k in 0 until n step 7) if (da[k].toInt() == 1) l += b[k * 3 + z].toInt() and 255; l.sort(); if (l.isEmpty()) return; l[l.size / 2] }
+        for (k in 0 until n) if (d[k] > 0f) { val g = (d[k] / weit).coerceAtMost(1f); for (z in 0..2) b[k * 3 + z] = ((b[k * 3 + z].toInt() and 255) * (1 - g) + ton[z] * g).toInt().toByte() }
+        bild.put(0, 0, b); m.release(); e.release()
     }
 
     /** Füllt Lücken von grob nach fein aus der Umgebung. */
