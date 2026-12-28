@@ -42,20 +42,28 @@ async function ladeModell(d) {
   // Modell auf die gemessenen Maße bringen und Ursprung in die Bodenmitte legen.
   const f = d.masse.map((v, i) => v / (s.getComponent(i) || 1)), g = new THREE.Group(); m.position.sub(new THREE.Vector3(c.x, k.min.y, c.z)); g.add(m); g.scale.set(...f);
   const huelle = new THREE.Group(); huelle.add(g); huelle.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-  if (d.funktion === 'licht') { const l = new THREE.PointLight('#ffcf9a', 0, 8, 1.8); l.position.y = d.halt === 'decke' ? 0 : d.masse[1] * 0.85; huelle.add(l); huelle.userData.schalten = (an) => { l.intensity = an ? 8 : 0; }; }
+  if (d.funktion === 'licht') { const l = new THREE.PointLight('#ffcf9a', 0, 8, 1.8); l.position.y = d.masse[1] * (d.halt === 'decke' ? 0.4 : 0.85); huelle.add(l);
+    // Materialien namens „leuchtet“ gehören zum Schirm oder zur Birne.
+    const schirme = new Set(); huelle.traverse((o) => { if (o.isMesh && o.material.name.startsWith('leuchtet')) { o.castShadow = false; o.material.emissive.set('#ffd9ab'); if (o.material.map) o.material.emissiveMap = o.material.map; schirme.add(o.material); } });
+    const staerke = d.halt === 'decke' ? 9 : Math.min(7, 1.5 + d.masse[1] * 4), schalten = (an) => { l.intensity = an ? staerke : 0; for (const m of schirme) m.emissiveIntensity = an ? 1.1 : 0; }; schalten(false); huelle.userData.schalten = schalten; }
   return huelle;
 }
 const kontakt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(10px)'; x.fillStyle = '#000'; x.fillRect(24, 24, 80, 80); return new THREE.CanvasTexture(c); })();
 
 async function anlegen(d, extra = false) {
   const g = d.modell ? await ladeModell(d) : (BAUARTEN[d.bauart] || BAUARTEN.foto)(d.masse, d.optionen || (d.farbe ? { farbe: d.farbe } : {}));
-  const t = { id: d.id, d, g, extra, b: d.masse[0], h: d.masse[1], t: d.masse[2], x: d.position[0], y: d.position[1], z: d.position[2], w: (d.drehung || 0) * GRAD, halt: d.halt || 'boden', klein: !!d.klein, ablage: !!d.ablage, flach: d.masse[1] < 0.05, an: false, weg: false, auf: null };
+  const t = { id: d.id, d, g, extra, b: d.masse[0], h: d.masse[1], t: d.masse[2], eigen: null, x: d.position[0], y: d.position[1], z: d.position[2], w: (d.drehung || 0) * GRAD, halt: d.halt || 'boden', klein: !!d.klein, ablage: !!d.ablage, flach: d.masse[1] < 0.05, an: false, weg: false, auf: null };
   g.traverse((o) => { if (o.isMesh) o.userData.teil = t.id; });
   if (t.halt === 'boden' && !t.flach) {
     // Weicher Kontaktschatten, damit Möbel auch ohne Sonne satt auf dem Boden stehen.
     const s = new THREE.Mesh(new THREE.PlaneGeometry(t.b * 1.6, t.t * 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: kontakt, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); s.position.y = 0.014; s.renderOrder = 1; s.raycast = () => {}; g.add(s);
   }
   teile.set(t.id, t); szene.add(g); setzen(t); g.userData.laden?.then(() => neuZeichnen()).catch(() => hinweis('Das Foto konnte nicht geladen werden.')); return t;
+}
+/** Setzt eigene Maße [Breite, Höhe, Tiefe]. `null` stellt die ursprünglichen wieder her. */
+function massSetzen(t, m) {
+  const [b, h, d] = m || t.d.masse, dh = h - t.h; t.eigen = m || null; t.b = b; t.h = h; t.t = d; t.flach = h < 0.05;
+  t.g.scale.set(b / t.d.masse[0], h / t.d.masse[1], d / t.d.masse[2]); return dh;
 }
 function setzen(t) { t.g.position.set(t.x, t.y, t.z); t.g.rotation.y = t.w; t.g.visible = !t.weg; neuZeichnen(true); }
 const kinder = (t) => [...teile.values()].filter((k) => k.auf === t.id && !k.weg);
@@ -98,13 +106,14 @@ function drehen(t, d) {
 function schalte(t, an = !t.an) { t.an = an; t.g.userData.schalten?.(an); neuZeichnen(); }
 
 // ---------- Anordnung sichern und Rückgängig ----------
-const stand = () => JSON.stringify({ version: 1, abend, massstab: { faktor: massstab.faktor, bestaetigt: massstab.bestaetigt }, teile: Object.fromEntries([...teile.values()].map((t) => [t.id, { x: +t.x.toFixed(4), y: +t.y.toFixed(4), z: +t.z.toFixed(4), w: +t.w.toFixed(4), an: t.an, weg: t.weg, auf: t.auf, ...(t.extra ? { d: t.d } : {}) }])) });
+const stand = () => JSON.stringify({ version: 1, abend, tueren: raum.tueren.map((t) => t.offen), massstab: { faktor: massstab.faktor, bestaetigt: massstab.bestaetigt }, teile: Object.fromEntries([...teile.values()].map((t) => [t.id, { x: +t.x.toFixed(4), y: +t.y.toFixed(4), z: +t.z.toFixed(4), w: +t.w.toFixed(4), an: t.an, weg: t.weg, auf: t.auf, ...(t.eigen ? { m: t.eigen } : {}), ...(t.extra ? { d: t.d } : {}) }])) });
 async function herstellen(json) {
   const s = JSON.parse(json);
-  for (const [id, v] of Object.entries(s.teile)) { let t = teile.get(id); if (!t && v.d) { try { t = await anlegen(v.d, true); } catch { continue; } } if (t) { const { an, d, ...lage } = v; Object.assign(t, lage); setzen(t); schalte(t, an); } }
+  for (const [id, v] of Object.entries(s.teile)) { let t = teile.get(id); if (!t && v.d) { try { t = await anlegen(v.d, true); } catch { continue; } } if (t) { const { an, d, m, ...lage } = v; Object.assign(t, lage); massSetzen(t, m); setzen(t); schalte(t, an); } }
   for (const t of teile.values()) if (t.extra && !s.teile[t.id]) { if (gewaehlt === t) waehle(null); szene.remove(t.g); teile.delete(t.id); neuZeichnen(true); }
-  if (gewaehlt?.weg) waehle(null); else waehle(gewaehlt); tageszeit(s.abend);
+  if (gewaehlt?.weg) waehle(null); else waehle(gewaehlt); raum.tueren.forEach((t, i) => { if (s.tueren && i in s.tueren) tuerStellen(t, s.tueren[i]); }); tageszeit(s.abend);
 }
+function tuerStellen(t, offen) { t.offen = offen; t.stelle(offen); neuZeichnen(true); }
 function merken() { verlauf.push(stand()); if (verlauf.length > 60) verlauf.shift(); $('rueckgaengig').disabled = false; }
 function fertig() { speichern(stand()); if (gewaehlt) waehle(gewaehlt); }
 $('rueckgaengig').onclick = async () => { const s = verlauf.pop(); if (!s) return; await herstellen(s); speichern(stand()); $('rueckgaengig').disabled = !verlauf.length; };
@@ -112,7 +121,7 @@ $('rueckgaengig').onclick = async () => { const s = verlauf.pop(); if (!s) retur
 // ---------- Auswahl mit Zollstock-Rahmen ----------
 const rahmen = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#f5c518', depthTest: false, transparent: true })); rahmen.renderOrder = 9; rahmen.visible = false; rahmen.raycast = () => {}; szene.add(rahmen);
 function waehle(t) {
-  gewaehlt = t; document.body.classList.toggle('gewaehlt', !!t); $('wahl').hidden = !t; rahmen.visible = !!t; neuZeichnen(); if (!t) return;
+  gewaehlt = t; document.body.classList.toggle('gewaehlt', !!t); $('wahl').hidden = !t; rahmen.visible = !!t; neuZeichnen(); if (!t) return masseZu();
   const P = [], b = t.b / 2 + 0.02, d = t.t / 2 + 0.02;
   for (const s of [-1, 1]) {
     P.push(-b, 0, s * d, b, 0, s * d, s * b, 0, -d, s * b, 0, d);
@@ -120,10 +129,33 @@ function waehle(t) {
     for (let i = 0; i * 0.1 <= t.b; i++) { const l = i % 5 ? 0.04 : 0.09, x = -t.b / 2 + i * 0.1; P.push(x, 0, s * d, x, 0, s * (d + l)); }
     for (let i = 0; i * 0.1 <= t.t; i++) { const l = i % 5 ? 0.04 : 0.09, z = -t.t / 2 + i * 0.1; P.push(s * b, 0, z, s * (b + l), 0, z); }
   }
-  rahmen.geometry.dispose(); rahmen.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); t.g.add(rahmen); rahmen.position.y = 0.02;
-  const cm = (v) => Math.round(v * 100); $('wname').textContent = t.d.name; $('wmass').textContent = `${cm(t.b)} × ${cm(t.h)} × ${cm(t.t)} cm (B × H × T)${t.d.geschaetzt ? ', geschätzt' : ''}`;
+  rahmen.geometry.dispose(); rahmen.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); t.g.add(rahmen); rahmen.scale.set(1 / t.g.scale.x, 1 / t.g.scale.y, 1 / t.g.scale.z); rahmen.position.y = 0.02 / t.g.scale.y;
+  const cm = (v) => Math.round(v * 100); $('wname').textContent = t.d.name; $('wmass').textContent = `${cm(t.b)} × ${cm(t.h)} × ${cm(t.t)} cm (B × H × T)${t.eigen ? ', eigene Maße' : t.d.geschaetzt ? ', geschätzt' : ''}`;
+  if (masseFuer !== t) masseZu();
   $('links').hidden = $('rechts').hidden = t.halt === 'wand'; $('schalten').hidden = !t.g.userData.schalten; $('schalten').textContent = t.an ? 'Ausschalten' : 'Einschalten';
 }
+// ---------- Eigene Maße für jeden Gegenstand ----------
+let masseFuer = null; const MF = ['mb', 'mh', 'mt'];
+function masseZu() { masseFuer = null; $('masse').hidden = true; $('massauf').setAttribute('aria-expanded', false); }
+function masseZeigen(t) { masseFuer = t; [t.b, t.h, t.t].forEach((v, i) => { $(MF[i]).value = (Math.round(v * 1000) / 10).toLocaleString('de-DE', { useGrouping: false }); }); $('masse').hidden = false; $('mzurueck').hidden = !t.eigen; $('mok').disabled = false; $('massauf').setAttribute('aria-expanded', true); }
+const masseLesen = () => MF.map((f) => { const v = Number($(f).value.trim().replace(',', '.')) / 100; return v >= 0.002 && v <= 6 ? v : null; });
+function masseUebernehmen(m) {
+  const t = gewaehlt, s = stand(), alt = t.eigen, w = raum.waende; const dh = massSetzen(t, m);
+  const zurueck = (text) => { massSetzen(t, alt); setzen(t); waehle(t); hinweis(text); };
+  if (t.y + t.h > def.raum.hoehe + 0.005 && t.halt !== 'decke') return zurueck(`Zu hoch: Der Raum ist ${Math.round(def.raum.hoehe * 100)} cm hoch.`);
+  if (t.halt === 'wand') { // an derselben Wand halten, die Tiefe wächst in den Raum
+    const i = w.map((x, k) => [Math.abs((t.x - x.a[0]) * x.n[0] + (t.z - x.a[1]) * x.n[1]) + (Math.cos(t.w - x.winkel) > 0.99 ? 0 : 99), k]).sort((a, b) => a[0] - b[0])[0][1], x = w[i], u = (t.x - x.a[0]) * x.u[0] + (t.z - x.a[1]) * x.u[1];
+    if (t.b > x.laenge) return zurueck('Dafür ist die Wand zu kurz.'); const v = Math.min(x.laenge - t.b / 2, Math.max(t.b / 2, u)); t.x = x.a[0] + x.u[0] * v + x.n[0] * (t.t / 2 + 0.002); t.z = x.a[1] + x.u[1] * v + x.n[1] * (t.t / 2 + 0.002);
+  } else {
+    if (t.halt === 'decke') t.y = Math.max(0, t.y - dh); // oben befestigt, wächst nach unten
+    const p = G.freierPlatz([t.x, t.z], (a, b) => frei(t, a, b), 1.5, 0.05); if (!p) return zurueck('Mit diesen Maßen passt es hier nicht hin.');
+    for (const k of kinder(t)) { k.y += dh; setzen(k); } versetzen(t, ...p);
+  }
+  verlauf.push(s); $('rueckgaengig').disabled = false; setzen(t); masseZu(); waehle(t); fertig(); hinweis(m ? 'Eigene Maße übernommen.' : 'Ursprüngliche Maße wiederhergestellt.');
+}
+$('massauf').onclick = () => (masseFuer ? masseZu() : masseZeigen(gewaehlt)); $('mzurueck').onclick = () => masseUebernehmen(null);
+$('masse').onsubmit = (e) => { e.preventDefault(); const m = masseLesen(); if (m.every(Boolean)) { document.activeElement?.blur(); masseUebernehmen(m); } };
+for (const f of MF) $(f).oninput = () => { $('mok').disabled = !masseLesen().every(Boolean); };
 $('wzu').onclick = () => waehle(null); $('links').onclick = () => drehen(gewaehlt, 15 * GRAD); $('rechts').onclick = () => drehen(gewaehlt, -15 * GRAD);
 $('schalten').onclick = () => { merken(); schalte(gewaehlt); fertig(); };
 $('weg').onclick = () => {
@@ -204,11 +236,10 @@ function latteZeichnen() {
   $('afolge').textContent = f ? `Raumhöhe dann ${zahl(def.raum.hoehe * f)} m${tuer ? `, Tür ${zahl(tuer.hoehe * f)} m hoch` : ''}` : 'Bitte eine Länge zwischen 0,05 und 30 m eintragen.'; neuZeichnen();
 }
 function aufmassStelle(i) {
-  const v = latte.orte[i % latte.orte.length]; latte.i = i; latte.p = [[...v.a], [...v.b]];
+  const v = latte.orte[i % latte.orte.length]; latte.i = i; latte.p = [[...v.a], [...v.b]]; $('alaenge').value = String(v.laenge).replace('.', ',');
   // So hinstellen, dass die Latte gut zu sehen ist: ihr gegenüber, soweit der Raum es zulässt.
   for (const [q, s] of [2.6, 2.2, 1.8, 1.4, 1].flatMap((q) => [0, 0.5, -0.5, 1, -1].map((s) => [q, s]))) { const x = v.a[0] + v.normale[0] * q - v.normale[1] * s, z = v.a[2] + v.normale[1] * q + v.normale[0] * s; if (begehbar(x, z)) { ort.x = x; ort.z = z; break; } }
-  blick.w = Math.atan2(ort.x - v.blick[0], ort.z - v.blick[1]); blick.n = Math.atan2(0.15 - AUGE, Math.hypot(ort.x - v.a[0], ort.z - v.a[2])); $('alaenge').value = '1';
-  $('agrund').textContent = `Vorschlag ${v.ort}${massstab.bestaetigt || !massstab.grund.length ? '' : `, geschätzt aus ${massstab.grund.join(' und ')}`}`; latteZeichnen();
+  blick.w = Math.atan2(ort.x - v.blick[0], ort.z - v.blick[1]); blick.n = Math.atan2(0.15 - AUGE, Math.hypot(ort.x - v.a[0], ort.z - v.a[2]));   $('agrund').textContent = `Vorschlag ${v.ort}${massstab.bestaetigt || !massstab.grund.length ? '' : `, geschätzt aus ${massstab.grund.join(' und ')}`}`; latteZeichnen();
 }
 function aufmassStart() {
   waehle(null); if (vonOben) $('oben').click(); const orte = S.vorschlaege(def, (x, z) => [...teile.values()].some((t) => !t.weg && !t.flach && t.halt === 'boden' && G.ueberlappt(G.ecken(x, z, 0.1, 0.1, 0), fuss(t))));
@@ -245,14 +276,17 @@ function groesse() {
 // ---------- Gesten ----------
 const strahl = new THREE.Raycaster(), zeiger = new Map(); let geste = null;
 function treffer(e, ziele) { strahl.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), kamera); return strahl.intersectObjects(ziele, true); }
-function teilUnter(e) { const T = treffer(e, [...[...teile.values()].filter((t) => !t.weg).map((t) => t.g), ...raum.wandNetze]).find((h) => h.object.visible); return T?.object.userData.teil ? { t: teile.get(T.object.userData.teil), punkt: T.point } : null; }
+function teilUnter(e) {
+  const T = treffer(e, [...[...teile.values()].filter((t) => !t.weg).map((t) => t.g), ...raum.wandNetze, ...raum.tueren.map((t) => t.gruppe)]).find((h) => h.object.visible);
+  if (T?.object.userData.tuer !== undefined) return { tuer: raum.tueren[T.object.userData.tuer] };
+  return T?.object.userData.teil ? { t: teile.get(T.object.userData.teil), punkt: T.point } : null; }
 const ebene = (h) => { const p = new THREE.Vector3(); return strahl.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -h), p); };
 const B = $('bild');
 B.addEventListener('pointerdown', (e) => {
   try { B.setPointerCapture(e.pointerId); } catch { /* egal */ } zeiger.set(e.pointerId, e);
   if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; if (!geste?.bewegt) geste = null; if (vonOben) geste = { art: 'zoom', d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), h: karte.h, bewegt: true }; return; }
   const u = latte ? null : teilUnter(e); geste = { art: 'blick', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, u, bewegt: false };
-  if (u && (u.t === gewaehlt || (vonOben && !u.t.flach))) { const h = Math.min(u.punkt.y, AUGE - 0.25); treffer(e, []); const p = ebene(vonOben ? u.punkt.y : h); geste.art = 'ziehen'; geste.hoehe = vonOben ? u.punkt.y : h; geste.ab = p ? [u.t.x - p.x, u.t.z - p.z] : [0, 0]; }
+  if (u?.t && (u.t === gewaehlt || (vonOben && !u.t.flach))) { const h = Math.min(u.punkt.y, AUGE - 0.25); treffer(e, []); const p = ebene(vonOben ? u.punkt.y : h); geste.art = 'ziehen'; geste.hoehe = vonOben ? u.punkt.y : h; geste.ab = p ? [u.t.x - p.x, u.t.z - p.z] : [0, 0]; }
 });
 B.addEventListener('pointermove', (e) => {
   if (!zeiger.has(e.pointerId)) return; zeiger.set(e.pointerId, e); if (!geste) return;
@@ -270,7 +304,7 @@ B.addEventListener('pointermove', (e) => {
 function los(e) {
   if (!zeiger.delete(e.pointerId) || !geste) return;
   if (geste.art === 'zoom') { geste = null; return; }
-  if (geste.art === 'ziehen' && geste.bewegt) fertig(); else if (!geste.bewegt && e.type === 'pointerup') waehle(geste.u?.t ?? null);
+  if (geste.art === 'ziehen' && geste.bewegt) fertig(); else if (!geste.bewegt && e.type === 'pointerup') { const u = geste.u; if (u?.tuer) { merken(); tuerStellen(u.tuer, !u.tuer.offen); fertig(); } else waehle(u?.t ?? null); }
   geste = null;
 }
 B.addEventListener('pointerup', los); B.addEventListener('pointercancel', los);
@@ -305,7 +339,7 @@ async function start() {
   // Aus Bildern umgewandelte Räume tragen "massstab": "offen" und werden erst einmal geschätzt.
   if (def.massstab === 'offen') { const s = S.schaetzen(def); massstab = { faktor: s.faktor, bestaetigt: false, grund: s.grund }; }
   if (auftrag.anordnung?.massstab) Object.assign(massstab, auftrag.anordnung.massstab); def = S.skaliere(def, massstab.faktor);
-  $('titel').textContent = auftrag.name || def.name; raum = baueRaum(def.raum); szene.add(raum.gruppe);
+  $('titel').textContent = auftrag.name || def.name; raum = baueRaum({ ...def.raum, fertig: () => neuZeichnen() }, (d) => new URL(d, wurzel).href); szene.add(raum.gruppe);
   if (def.raum.huelle) { const h = (await gltf.loadAsync(new URL(def.raum.huelle, wurzel).href)).scene; h.scale.setScalar(massstab.faktor); h.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); szene.add(h); raum.gruppe.visible = false; }
   const xs = def.raum.umriss.map((p) => p[0]), zs = def.raum.umriss.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2, r = Math.hypot(Math.max(...xs) - mx, Math.max(...zs) - mz) + 0.5;
   const f = (def.raum.oeffnungen || []).filter((o) => o.art === 'fenster').sort((a, b) => b.breite * b.hoehe - a.breite * a.hoehe)[0], n = f ? raum.waende[f.wand].n : [1, 0.3];

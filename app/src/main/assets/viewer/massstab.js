@@ -2,6 +2,8 @@
 // Hier wird die Größe anhand üblicher Maße geschätzt und auf den ganzen Raum übertragen.
 import { waende } from './geometrie.js';
 
+/** Übliche Durchgangsbreite einer Zimmertür in Deutschland. */
+const TUER = 0.8;
 const UEBLICH = [
   [/esstisch|schreibtisch/i, 0.75, 3, 'Tischhöhe'],
   [/stuhl/i, 0.86, 1.5, 'Stuhlhöhe'],
@@ -11,7 +13,7 @@ const UEBLICH = [
 /** Geschätzter Faktor von den Einheiten der Szene auf Meter, dazu die benutzten Anhaltspunkte. */
 export function schaetzen(def) {
   const H = [];
-  for (const o of def.raum.oeffnungen || []) if (o.art === 'tuer') H.push([2.0 / o.hoehe, 4, 'Türhöhe']);
+  for (const o of def.raum.oeffnungen || []) if (o.art === 'tuer') H.push([TUER / o.breite, 4, 'Türbreite'], [2.0 / o.hoehe, 4, 'Türhöhe']);
   for (const d of def.gegenstaende) for (const [m, soll, gewicht, grund] of UEBLICH) if (m.test(d.name) && !/hocker/i.test(d.name)) H.push([soll / d.masse[1], gewicht, grund]);
   H.push([2.5 / def.raum.hoehe, 1.5, 'Raumhöhe']);
   // Gewichteter Median: Ein einzelner Ausreißer (Barhocker, Altbaudecke) verdirbt die Schätzung nicht.
@@ -39,13 +41,17 @@ export function skaliereAnordnung(a, f) {
 
 export const strecke = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Stellen, an denen sich ein Meter gut vergleichen lässt: Türkante, freie Wand, Boden. */
+/** Stellen, an denen sich eine Länge gut vergleichen lässt: Türkante, Türbreite, freie Wand. */
 export function vorschlaege(def, belegt = () => false) {
   const W = waende(def.raum.umriss), L = [], O = def.raum.oeffnungen || [];
-  const senkrecht = (i, s, ort, zu = 0) => { const w = W[i], x = w.a[0] + w.u[0] * s + w.n[0] * 0.01, z = w.a[1] + w.u[1] * s + w.n[1] * 0.01; if (!belegt(x + w.n[0] * 0.2, z + w.n[1] * 0.2)) L.push({ ort, a: [x, 0, z], b: [x, 1, z], normale: w.n, blick: [x + w.u[0] * zu, z + w.u[1] * zu] }); };
+  const senkrecht = (i, s, ort, zu = 0) => { const w = W[i], x = w.a[0] + w.u[0] * s + w.n[0] * 0.01, z = w.a[1] + w.u[1] * s + w.n[1] * 0.01; if (!belegt(x + w.n[0] * 0.2, z + w.n[1] * 0.2)) L.push({ ort, laenge: 1, a: [x, 0, z], b: [x, 1, z], normale: w.n, blick: [x + w.u[0] * zu, z + w.u[1] * zu] }); };
   for (const o of O) if (o.art === 'tuer') {
     const s = [o.von - 0.16, o.von + o.breite + 0.16].find((v) => v > 0.05 && v < W[o.wand].laenge - 0.05);
     const m = o.von + o.breite / 2; senkrecht(o.wand, s ?? m, 'neben der Tür', s === undefined ? 0 : Math.sign(m - s) * 0.4); // Tür als Vergleich mit ins Bild
+  }
+  for (const o of O) if (o.art === 'tuer') {
+    const w = W[o.wand], q = (s) => [w.a[0] + w.u[0] * s + w.n[0] * 0.02, Math.min(1.2, o.unten + o.hoehe * 0.6), w.a[1] + w.u[1] * s + w.n[1] * 0.02], m = q(o.von + o.breite / 2);
+    L.push({ ort: 'über die Türbreite, meist 80 cm', laenge: TUER, a: q(o.von), b: q(o.von + o.breite), normale: w.n, blick: [m[0], m[2]] });
   }
   const frei = W.map((w, i) => [w.laenge, i]).sort((a, b) => b[0] - a[0]);
   for (const [l, i] of frei) {

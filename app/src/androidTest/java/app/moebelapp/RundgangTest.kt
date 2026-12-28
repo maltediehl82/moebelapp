@@ -113,6 +113,21 @@ class RundgangTest {
         regel.waitUntil(10_000) { regel.onAllNodes(hasText(a.getString(R.string.raum_oeffnen))).fetchSemanticsNodes().isNotEmpty() }
         regel.onNodeWithContentDescription(a.getString(R.string.zurueck)).performClick()
 
+        // Raum mit Fotooberflächen: Bild im GLB-Modell und Bild auf dem Boden
+        val paket = File(a.cacheDir, "testraum.zip")
+        instr.context.assets.open("testraum.zip").use { q -> paket.outputStream().use { q.copyTo(it) } }
+        assertEquals(a.getString(R.string.laden_fertig, "Testraum"), raeumeLaden(a, Uri.fromFile(paket)))
+        regel.activityRule.scenario.recreate()
+        regel.onNode(hasText("Testraum")).performScrollTo().performClick()
+        regel.onNodeWithText(a.getString(R.string.raum_oeffnen)).performClick()
+        warte("!!window.__pruef && !document.getElementById('laden') && (()=>{const b=[];__pruef.szene.traverse(o=>{const i=o.material&&o.material.map&&o.material.map.image;if(i&&i.width===96)b.push(1)});return b.length>=2})()")
+        js("__pruef.waehle(__pruef.teile.get('truhe'));document.getElementById('massauf').click();document.getElementById('mb').value='150';document.getElementById('mok').click()")
+        assertEquals("1.5", js("__pruef.teile.get('truhe').b"))
+        assertTrue(File(a.filesDir, "daten/raeume/testraum/anordnung.json").readText().contains("\"m\":[1.5"))
+        js("document.getElementById('zurueck').click()")
+        regel.waitUntil(10_000) { regel.onAllNodes(hasText(a.getString(R.string.raum_oeffnen))).fetchSemanticsNodes().isNotEmpty() }
+        regel.onNodeWithContentDescription(a.getString(R.string.zurueck)).performClick()
+
         regel.onNodeWithContentDescription(a.getString(R.string.neuer_raum)).performClick()
         regel.onNodeWithText(a.getString(R.string.anlegen)).performClick()
         foto("5-aufnahme")

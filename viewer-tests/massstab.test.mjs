@@ -32,8 +32,9 @@ test('Eigene Möbel wandern mit, behalten aber ihre Maße', () => {
 
 test('Vorschläge sind genau einen Meter lang, auch ohne Tür', () => {
   const ohne = structuredClone(demo); ohne.raum.oeffnungen = [];
-  for (const d of [demo, ohne]) { const v = m.vorschlaege(d); assert.ok(v.length); for (const s of v) assert.ok(Math.abs(m.strecke(s.a, s.b) - 1) < 1e-9); }
+  for (const d of [demo, ohne]) { const v = m.vorschlaege(d); assert.ok(v.length); for (const s of v) if (s.laenge === 1) assert.ok(Math.abs(m.strecke(s.a, s.b) - 1) < 1e-9); }
   assert.equal(m.vorschlaege(demo)[0].ort, 'neben der Tür');
+  const t = m.vorschlaege(demo)[1]; assert.equal(t.laenge, 0.8); assert.ok(Math.abs(m.strecke(t.a, t.b) - 0.95) < 1e-9);
 });
 
 test('Längen mit Komma und Punkt', () => { assert.equal(m.meter('2,01'), 2.01); assert.equal(m.meter(' 1 '), 1); assert.equal(m.meter('0'), null); assert.equal(m.meter('zwei'), null); });

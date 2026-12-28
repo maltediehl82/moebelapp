@@ -20,7 +20,9 @@
 <div id="stick" aria-hidden="true"><i></i></div>
 <section id="wahl" hidden aria-live="polite">
   <div class="kopf"><div><b id="wname"></b><span id="wmass"></span></div><button id="wzu" class="rund" aria-label="Auswahl schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="tasten"><button id="links" aria-label="15 Grad nach links drehen">↺ 15°</button><button id="rechts" aria-label="15 Grad nach rechts drehen">15° ↻</button><button id="schalten" class="haupt"></button><button id="weg">Entfernen</button></div>
+  <div class="tasten"><button id="links" aria-label="15 Grad nach links drehen">↺ 15°</button><button id="rechts" aria-label="15 Grad nach rechts drehen">15° ↻</button><button id="schalten" class="haupt"></button><button id="massauf" aria-expanded="false" aria-controls="masse">Maße</button><button id="weg">Entfernen</button></div>
+  <form id="masse" hidden><div class="felder"><label>Breite <input id="mb" inputmode="decimal" maxlength="6" autocomplete="off"></label><label>Höhe <input id="mh" inputmode="decimal" maxlength="6" autocomplete="off"></label><label>Tiefe <input id="mt" inputmode="decimal" maxlength="6" autocomplete="off"></label><span>cm</span></div>
+    <div class="tasten"><button type="button" id="mzurueck">Ursprüngliche Maße</button><button id="mok" class="haupt">Übernehmen</button></div></form>
 </section>
 <div class="griff" data-ende="0" hidden></div><div class="griff" data-ende="1" hidden></div><output id="latte" hidden></output>
 <section id="aufmass" hidden>

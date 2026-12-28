@@ -5,11 +5,13 @@ import { waende } from './geometrie.js';
 
 const rechteck = (x, y, b, h) => { const p = new THREE.Path(); p.moveTo(x, y); p.lineTo(x, y + h); p.lineTo(x + b, y + h); p.lineTo(x + b, y); p.closePath(); return p; };
 
-export function baueRaum(raum) {
-  const g = new THREE.Group(), W = waende(raum.umriss), H = raum.hoehe, wandMat = M.putz(raum.wandfarbe || '#eceae4'), weiss = M.lack('#f4f3ef', 0.4), wandNetze = [];
+export function baueRaum(raum, adresse = (x) => x) {
+  const g = new THREE.Group(), W = waende(raum.umriss), H = raum.hoehe, wandMat = M.putz(raum.wandfarbe || '#eceae4'), weiss = M.lack('#f4f3ef', 0.4), wandNetze = [], tueren3d = [];
   wandMat.shadowSide = THREE.DoubleSide;
+  let bodenMat = M.dielen(raum.bodenfarbe);
+  if (raum.bodenbild) { const b = raum.bodenbild, t = new THREE.TextureLoader().load(adresse(b.datei), raum.fertig); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; t.repeat.set(1 / b.breite, 1 / b.tiefe); bodenMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); }
   const grund = new THREE.Shape(raum.umriss.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const boden = new THREE.Mesh(new THREE.ShapeGeometry(grund).rotateX(-Math.PI / 2), M.dielen(raum.bodenfarbe)); boden.receiveShadow = true; boden.name = 'boden'; g.add(boden);
+  const boden = new THREE.Mesh(new THREE.ShapeGeometry(grund).rotateX(-Math.PI / 2), bodenMat); boden.receiveShadow = true; boden.name = 'boden'; g.add(boden);
   // Decke nur von unten sichtbar, damit der Blick von oben frei bleibt.
   const deckenMat = M.putz('#f3f2ee'); deckenMat.side = THREE.BackSide; deckenMat.shadowSide = THREE.DoubleSide;
   const decke = new THREE.Mesh(new THREE.ShapeGeometry(grund).rotateX(-Math.PI / 2), deckenMat); decke.position.y = H; decke.castShadow = decke.receiveShadow = true; g.add(decke);
@@ -19,7 +21,8 @@ export function baueRaum(raum) {
     const richtig = -w.u[1] * w.n[0] + w.u[0] * w.n[1] > 0, o = richtig ? w.a : w.b, k = new THREE.Group();
     k.position.set(o[0], 0, o[1]); k.rotation.y = w.winkel; g.add(k);
     const loecher = (raum.oeffnungen || []).filter((f) => f.wand === i).map((f) => ({ ...f, x: richtig ? f.von : w.laenge - f.von - f.breite }));
-    const form = new THREE.Shape([[0, 0], [w.laenge, 0], [w.laenge, H], [0, H]].map((p) => new THREE.Vector2(...p)));
+    // Kleiner Überstand, damit an den Kanten kein Himmel durchblitzt
+    const form = new THREE.Shape([[-0.004, 0], [w.laenge + 0.004, 0], [w.laenge + 0.004, H + 0.02], [-0.004, H + 0.02]].map((p) => new THREE.Vector2(...p)));
     for (const f of loecher) form.holes.push(rechteck(f.x, Math.max(f.unten, 0.001), f.breite, f.hoehe));
     const wand = new THREE.Mesh(new THREE.ShapeGeometry(form), wandMat); wand.castShadow = wand.receiveShadow = true; wand.userData.wand = i; k.add(wand); wandNetze.push(wand);
     const kasten = (mat, b, h, t, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; k.add(m); return m; };
@@ -30,14 +33,21 @@ export function baueRaum(raum) {
 
     for (const f of loecher) {
       const mx = f.x + f.breite / 2, my = f.unten + f.hoehe / 2, d = 0.2;
-      for (const s of [-1, 1]) kasten(weiss, 0.02, f.hoehe, d, mx + s * (f.breite / 2 + 0.01), my, -d / 2 - 0.001);
+      const rahmen = f.art === 'tuer' && f.rahmenfarbe ? M.lack(f.rahmenfarbe, 0.5) : weiss; for (const s of [-1, 1]) kasten(rahmen, 0.02, f.hoehe, d, mx + s * (f.breite / 2 + 0.01), my, -d / 2 - 0.001);
       for (const s of [-1, 1]) kasten(weiss, f.breite + 0.04, 0.02, d, mx, my + s * (f.hoehe / 2 + 0.01), -d / 2 - 0.001);
       if (f.art === 'tuer') {
-        kasten(weiss, f.breite, f.hoehe, 0.04, mx, my, -0.06);
-        for (const [y, h] of [[0.32, 0.26], [0.72, 0.4]]) kasten(M.lack('#e9e7e1', 0.45), f.breite * 0.68, f.hoehe * h, 0.012, mx, f.unten + f.hoehe * y - (y > 0.5 ? 0 : 0.1), -0.038);
-        kasten(M.metall('#8f9294', 0.3), 0.12, 0.018, 0.018, f.x + 0.12, 1.02, 0.012); kasten(M.metall('#8f9294', 0.3), 0.018, 0.018, 0.05, f.x + 0.07, 1.02, -0.015);
-        for (const s of [-1, 1]) kasten(weiss, 0.07, f.hoehe + 0.07, 0.016, mx + s * (f.breite / 2 + 0.035), f.unten + (f.hoehe + 0.07) / 2, 0.008);
-        kasten(weiss, f.breite, 0.07, 0.016, mx, f.unten + f.hoehe + 0.035, 0.008);
+        // Türblatt an einem Scharnier, dahinter ein Stück Flur, damit man nicht ins Freie schaut.
+        const seite = f.scharnier === 'links' ? -1 : 1, angel = new THREE.Group(), nr = tueren3d.length; angel.position.set(mx + (seite * f.breite) / 2, f.unten, -0.02); k.add(angel);
+        const blatt = (mat, b, h, t, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x - (seite * f.breite) / 2, y, z); m.castShadow = m.receiveShadow = true; m.userData.tuer = nr; angel.add(m); };
+        blatt(weiss, f.breite - 0.006, f.hoehe - 0.006, 0.04, 0, f.hoehe / 2, -0.02);
+        if (!f.glatt) for (const [y, h] of [[0.27, 0.26], [0.67, 0.4]]) blatt(M.lack('#e9e7e1', 0.45), f.breite * 0.68, f.hoehe * h, 0.008, 0, f.hoehe * y, 0.002);
+        const griff = M.metall('#a9acae', 0.3), gx = -seite * (f.breite / 2 - 0.06), gy = Math.min(1.02, f.hoehe * 0.5);
+        for (const z of [0.035, -0.075]) { blatt(griff, 0.12, 0.018, 0.018, gx + seite * 0.05, gy, z); blatt(griff, 0.018, 0.018, 0.05, gx, gy, z > 0 ? 0.015 : -0.055); }
+        const stelle = (offen) => { angel.rotation.y = seite * (offen ? (f.winkel || 85) : 0) * Math.PI / 180; }; stelle(!!f.offen); tueren3d.push({ gruppe: angel, offen: !!f.offen, stelle });
+        const flur = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1.6, f.breite * 2), H, 1.6), new THREE.MeshStandardMaterial({ color: '#e9e5dd', side: THREE.BackSide, roughness: 0.95, emissive: '#e9e5dd', emissiveIntensity: 0.12 })); flur.position.set(mx, H / 2, -1.01); k.add(flur);
+        const flurboden = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1.6, f.breite * 2), 1.8).rotateX(-Math.PI / 2), M.dielen(raum.bodenfarbe)); flurboden.position.set(mx, 0.002, -0.91); k.add(flurboden);
+        for (const s of [-1, 1]) kasten(rahmen, 0.07, f.hoehe + 0.07, 0.016, mx + s * (f.breite / 2 + 0.035), f.unten + (f.hoehe + 0.07) / 2, 0.008);
+        kasten(rahmen, f.breite, 0.07, 0.016, mx, f.unten + f.hoehe + 0.035, 0.008);
       } else {
         const z = -0.13, r = 0.055;
         for (const s of [-1, 1]) { kasten(weiss, r, f.hoehe, 0.06, mx + s * (f.breite - r) / 2, my, z); kasten(weiss, f.breite, r, 0.06, mx, my + s * (f.hoehe - r) / 2, z); }
@@ -47,7 +57,7 @@ export function baueRaum(raum) {
       }
     }
   });
-  return { gruppe: g, waende: W, wandNetze, boden };
+  return { gruppe: g, waende: W, wandNetze, boden, tueren: tueren3d };
 }
 
 /** Himmel mit dunstigem Horizont als große Kugel hinter den Fenstern. */

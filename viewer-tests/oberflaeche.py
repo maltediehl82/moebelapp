@@ -42,6 +42,18 @@ with sync_playwright() as p:
     zug(punkt("sofa"), 400, 0); assert lage("sofa")[2] < 5.6 - .47, "Sofa ging durch die Wand"
     s.click("#rueckgaengig"); s.click("#wzu")
 
+    # Eigene Maße: Couchtisch wird höher, die Vase steigt mit; unmögliche Höhe wird abgelehnt; Rückgängig stellt alles her
+    s.evaluate("()=>__pruef.waehle(__pruef.teile.get('couchtisch'))"); v0 = lage("vase"); s.click("#massauf"); s.fill("#mh", "abc"); assert s.is_disabled("#mok")
+    s.fill("#mh", "55"); s.fill("#mb", "120,5"); foto("4-masse"); s.click("#mok")
+    maß = lambda i: s.evaluate("i=>{const t=__pruef.teile.get(i);return [t.b,t.h,t.t]}", i)
+    assert maß("couchtisch") == [1.205, .55, .6] and abs(lage("vase")[1] - v0[1] - .15) < 1e-6, "Eigene Maße"
+    s.click("#massauf"); s.fill("#mh", "400"); s.click("#mok"); assert maß("couchtisch")[1] == .55, "Höher als der Raum"
+    s.reload(); s.wait_for_selector("#laden", state="detached", timeout=120000); assert maß("couchtisch") == [1.205, .55, .6], "Maße nicht gespeichert"
+    s.evaluate("()=>__pruef.waehle(__pruef.teile.get('couchtisch'))"); s.click("#massauf"); s.click("#mzurueck"); assert maß("couchtisch") == [1.1, .4, .6]
+    s.click("#rueckgaengig"); s.wait_for_timeout(100); assert maß("couchtisch")[0] == 1.205; s.click("#wzu")
+    # Tür öffnen und schließen
+    s.evaluate("()=>{const p=__pruef;p.ort.x=3.4;p.ort.z=3.6;p.blick.w=Math.PI;p.blick.n=0;p.zeichne()}"); s.wait_for_timeout(500)
+    s.mouse.click(250, 380); s.wait_for_timeout(400); assert s.evaluate("()=>JSON.parse(__pruef.stand()).tueren[0]"), "Tür ging nicht auf"; foto("4-tuer")
     # Entferntes lässt sich in beliebiger Reihenfolge zurückholen, auch nach Neustart
     for i in ("sessel", "lowboard", "tv", "bild1"): s.evaluate("i=>__pruef.waehle(__pruef.teile.get(i))", i); s.click("#weg")
     s.reload(); s.wait_for_selector("#laden", state="detached", timeout=120000)
@@ -109,7 +121,7 @@ with sync_playwright() as p:
     g = s.locator('[data-ende="1"]').bounding_box(); x, y = g["x"] + 28, g["y"] + 28; vorher = s.inner_text("#afolge")
     s.mouse.move(x + 5, y + 5); s.mouse.down(); s.mouse.move(x + 5, y - 40, steps=4); s.mouse.up(); s.wait_for_timeout(300)
     assert s.inner_text("#afolge") != vorher, "Ende der Latte ließ sich nicht ziehen"; foto("8-gezogen")
-    s.click("#aandere"); s.wait_for_timeout(200); s.fill("#alaenge", "abc"); assert s.is_disabled("#aok")
+    s.click("#aandere"); s.wait_for_timeout(200); assert s.input_value("#alaenge") == "0,8", "Türbreite nicht angeboten"; s.click("#aandere"); s.fill("#alaenge", "abc"); assert s.is_disabled("#aok")
     alt = hoehe(); s.fill("#alaenge", "1,1"); s.click("#aok"); s.wait_for_timeout(300); da()
     assert abs(hoehe() / alt - 1.1) < .002, "Aufmaß nicht übernommen"; assert not s.is_visible("#aufmass")
     assert abs(s.evaluate("()=>{const t=__pruef.teile.get('sofa');return t.g.position.x/t.x}") - 1) < 1e-6
