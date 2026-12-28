@@ -53,7 +53,7 @@ class AblageTest {
         ablage.baustelle(r.id); assertThrows(java.io.IOException::class.java) { ablage.szeneUebernehmen(r.id) }
         assertTrue(ablage.raum(r.id)!!.fertig)
         File(ablage.baustelle(r.id), "szene.json").writeText("""{"version":1,"hinweise":[]}"""); ablage.szeneUebernehmen(r.id)
-        val a = ablage.anordnung(r.id)!!; assertEquals(setOf("neu-1"), a.getJSONObject("teile").keySet()); assertFalse(a.has("massstab")); assertFalse(a.has("raum"))
+        val a = ablage.anordnung(r.id)!!; assertEquals(setOf("neu-1"), a.getJSONObject("teile").keys().asSequence().toSet()); assertFalse(a.has("massstab")); assertFalse(a.has("raum"))
         assertEquals(emptyList<Double>() to 0, ablage.maengel(r.id))
     }
 
