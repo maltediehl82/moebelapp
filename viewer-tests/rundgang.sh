@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installiert App und Test auf dem laufenden Emulator und holt danach die Bildschirmfotos ab.
 set -u
-./gradlew assembleDebug assembleDebugAndroidTest || exit 1
+./gradlew -Pemulator assembleDebug assembleDebugAndroidTest || exit 1
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c

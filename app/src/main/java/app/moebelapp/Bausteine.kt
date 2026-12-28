@@ -1,5 +1,11 @@
 package app.moebelapp
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
 import android.graphics.Bitmap
 import android.media.ThumbnailUtils
 import android.util.Size
@@ -64,5 +70,18 @@ fun NameDialog(schliessen: () -> Unit, anlegen: (String) -> Unit) {
         text = { OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.raum_name)) }, singleLine = true) },
         confirmButton = { TextButton({ anlegen(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.anlegen)) } },
         dismissButton = { TextButton(schliessen) { Text(stringResource(R.string.abbrechen)) } },
+    )
+}
+
+/** Lizenztexte der mitgelieferten Bibliotheken und Netze. */
+@Composable
+fun LizenzDialog(schliessen: () -> Unit) {
+    val assets = LocalContext.current.assets
+    val absaetze = remember { assets.open("lizenzen.txt").use { it.readBytes().decodeToString() }.split("\n\n").map { it.trim('\n') }.filter { it.isNotBlank() } }
+    AlertDialog(
+        onDismissRequest = schliessen,
+        title = { Text(stringResource(R.string.lizenzen)) },
+        text = { LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) { items(absaetze) { Text(it, style = MaterialTheme.typography.bodySmall) } } },
+        confirmButton = { TextButton(schliessen) { Text(stringResource(R.string.schliessen)) } },
     )
 }

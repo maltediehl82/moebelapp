@@ -44,6 +44,29 @@ class Ablage(private val wurzel: File) {
         return File(ordner, "$jetzt-${neueId().take(6)}.$endung")
     }
 
+    /** Ordner, in dem die Umwandlung arbeitet. Der bisherige Raum bleibt bis zum Erfolg unberührt. */
+    fun baustelle(raumId: String) = File(raumOrdner(raumId), "szene.neu").apply { deleteRecursively(); mkdirs() }
+
+    /** Setzt den frisch umgewandelten Raum ein. Eigene Möbel bleiben, Umgeräumtes und berichtigte Wände beziehen sich auf das alte Modell. */
+    fun szeneUebernehmen(raumId: String) {
+        val ordner = raumOrdner(raumId); val neu = File(ordner, "szene.neu"); val szene = File(ordner, "szene"); val alt = File(ordner, "szene.alt")
+        if (!File(neu, "szene.json").isFile) throw IOException("Umwandlung unvollständig")
+        alt.deleteRecursively(); if (szene.exists() && !szene.renameTo(alt)) throw IOException("Alter Raum lässt sich nicht ersetzen")
+        if (!neu.renameTo(szene)) { alt.renameTo(szene); throw IOException("Neuer Raum lässt sich nicht einsetzen") }
+        alt.deleteRecursively()
+        val teile = anordnung(raumId)?.optJSONObject("teile") ?: return; val eigene = JSONObject()
+        for (k in teile.keys()) teile.optJSONObject(k)?.takeIf { it.has("d") }?.let { eigene.put(k, it) }
+        if (eigene.length() == 0) File(ordner, "anordnung.json").delete() else anordnungSichern(raumId, JSONObject().put("version", 1).put("teile", eigene).toString())
+    }
+
+    /** Längen fehlender Wandstücke in Metern und Zahl der Bilder ohne Anschluss. Was in der Ansicht schon berichtigt wurde, zählt nicht mehr. */
+    fun maengel(raumId: String): Pair<List<Double>, Int> {
+        val a = File(raumOrdner(raumId), "szene/szene.json").lesen()?.optJSONArray("hinweise") ?: return emptyList<Double>() to 0
+        val alle = (0 until a.length()).mapNotNull { a.optJSONObject(it) }; val eigene = anordnung(raumId)?.optJSONObject("raum")?.optJSONArray("luecken")
+        val luecken = if (eigene != null) (0 until eigene.length()).mapNotNull { eigene.optJSONObject(it) } else alle.filter { it.optString("art") == "wand" }
+        return luecken.map { it.optDouble("bis") - it.optDouble("von") } to alle.filter { it.optString("art") == "bilder" }.sumOf { it.optInt("anzahl") }
+    }
+
     fun anordnung(raumId: String): JSONObject? = File(raumOrdner(raumId), "anordnung.json").lesen()
 
     fun anordnungSichern(raumId: String, json: String) = File(raumOrdner(raumId), "anordnung.json").sichern(json)

@@ -15,6 +15,7 @@
   <button id="oben" aria-pressed="false">Von oben</button>
   <button id="abend" aria-pressed="false">Abend</button>
   <button id="massstab">Maßstab</button>
+  <button id="wandauf">Wände</button>
   <button id="neu" class="haupt">Möbel hinzufügen</button>
 </nav>
 <div id="stick" aria-hidden="true"><i></i></div>
@@ -31,6 +32,15 @@
   <label>Länge der Latte <input id="alaenge" inputmode="decimal" value="1" maxlength="6" autocomplete="off"> m</label>
   <p id="afolge" aria-live="polite"></p>
   <div class="tasten"><button id="aandere">Andere Stelle</button><button id="aok" class="haupt">Passt so</button></div>
+</section>
+<section id="waende" hidden>
+  <div class="kopf"><div><b id="waname">Wände anpassen</b><span id="wainfo" aria-live="polite"></span></div><button id="wazu" class="rund" aria-label="Fertig mit den Wänden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <form id="waform" hidden><div class="felder"><label>Wandlänge <input id="walaenge" inputmode="decimal" maxlength="6" autocomplete="off"></label><label>Raumhöhe <input id="wahoehe" inputmode="decimal" maxlength="6" autocomplete="off"></label><span>cm</span></div>
+    <div class="tasten"><button type="button" id="wastimmt">Wand stimmt so</button><button type="button" id="wateilen">Teilen</button><button id="waok" class="haupt" disabled>Übernehmen</button></div></form>
+</section>
+<section id="meldung" hidden aria-live="polite">
+  <div class="kopf"><b>Hier fehlt ein Stück Wand</b></div><p id="mtext"></p>
+  <div class="tasten"><button id="mspaeter">Später</button><button id="mfilmen">Nachfilmen</button><button id="mwaende" class="haupt">Wände anpassen</button></div>
 </section>
 <dialog id="lager"><div class="kopf"><b>Möbel hinzufügen</b><button id="lzu" class="rund" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="liste"></div></dialog>
 <div id="hinweis" role="status"></div>

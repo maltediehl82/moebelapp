@@ -99,3 +99,58 @@ export function waende(poly) {
     return { a, b, laenge: l, u, n, winkel: Math.atan2(n[0], n[1]) };
   });
 }
+
+// ---------- Wände nachbessern ----------
+const abstand = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** Schnittpunkt der Geraden durch p (Richtung u) und q (Richtung v), null bei parallelen. */
+function schnitt(p, u, q, v) { const n = u[0] * v[1] - u[1] * v[0]; if (Math.abs(n) < 0.05) return null; const t = ((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / n; return [p[0] + u[0] * t, p[1] + u[1] * t]; }
+
+/** Ist der Umriss ein brauchbarer Raum: keine winzige Wand, keine Überschneidung, gleiche Umlaufrichtung wie vorher? */
+export function gueltig(poly, vorher) {
+  const n = poly.length; if (n < 3 || flaeche(poly) * flaeche(vorher) <= 0 || Math.abs(flaeche(poly)) < 0.5) return false;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n]; if (abstand(a, b) < 0.05) return false;
+    for (let j = i + 2; j < n; j++) if ((j + 1) % n !== i && kreuzt(a, b, poly[j], poly[(j + 1) % n])) return false;
+    for (let j = 0; j < n; j++) if (j !== i && j !== (i + 1) % n) { const l = abstand(a, b), t = ((poly[j][0] - a[0]) * (b[0] - a[0]) + (poly[j][1] - a[1]) * (b[1] - a[1])) / l; if (t > 0.01 && t < l - 0.01 && Math.abs((poly[j][0] - a[0]) * (b[1] - a[1]) - (poly[j][1] - a[1]) * (b[0] - a[0])) / l < 0.01) return false; }
+  }
+  return true;
+}
+
+/**
+ * Schiebt Wand i um d Meter in den Raum (negativ: nach außen). Nachbarwände wachsen mit; liegt ein Nachbar
+ * in derselben Flucht (nach dem Teilen), entsteht ein Absatz. `herkunft` nennt zu jeder neuen Wand die alte, -1 für neue.
+ */
+export function wandVersetzen(poly, i, d) {
+  const W = waende(poly), n = poly.length, w = W[i], v = W[(i - 1 + n) % n], h = W[(i + 1) % n], p = [w.a[0] + w.n[0] * d, w.a[1] + w.n[1] * d];
+  const a = schnitt(p, w.u, v.a, v.u), b = schnitt(p, w.u, h.a, h.u), P = [], H = [];
+  for (let k = 0; k < n; k++) {
+    if (k === i) { if (!a) { P.push(w.a); H.push(-1); } P.push(a || p); H.push(i); if (!b) { P.push([w.b[0] + w.n[0] * d, w.b[1] + w.n[1] * d]); H.push(-1); } }
+    else { P.push(k === (i + 1) % n && b ? b : poly[k]); H.push(k); }
+  }
+  // Verschwindet dabei ein Absatz, fallen seine beiden Enden zusammen.
+  for (let k = P.length - 1; k >= 0 && P.length > 3; k--) if (abstand(P[k], P[(k + 1) % P.length]) < 0.03) { P.splice(k, 1); H.splice(k, 1); }
+  return { umriss: P, herkunft: H };
+}
+
+/** Teilt Wand i an der Stelle s, damit sich beide Hälften einzeln verschieben lassen. */
+export function wandTeilen(poly, i, s) {
+  const w = waende(poly)[i], P = [...poly], H = poly.map((_, k) => k);
+  P.splice(i + 1, 0, [w.a[0] + w.u[0] * s, w.a[1] + w.u[1] * s]); H.splice(i + 1, 0, i); return { umriss: P, herkunft: H };
+}
+
+/** Überträgt Strecken auf Wänden (Türen, Fenster, Lücken: wand, von, breite) auf einen geänderten Umriss. Was nicht mehr passt, fehlt im Ergebnis. */
+export function mitnehmen(L, alt, { umriss, herkunft }) {
+  const A = waende(alt), N = waende(umriss), aus = [];
+  for (const o of L) for (let k = 0; k < N.length; k++) if (herkunft[k] === o.wand) {
+    const s = (A[o.wand].a[0] - N[k].a[0]) * N[k].u[0] + (A[o.wand].a[1] - N[k].a[1]) * N[k].u[1], von = o.von + s;
+    if (von > -0.005 && von + o.breite < N[k].laenge + 0.005) { aus.push({ ...o, wand: k, von: Math.max(0, von) }); break; }
+  }
+  return aus;
+}
+
+/** Welche Wand liegt einem Punkt am nächsten? */
+export function naechsteWand(poly, [x, z]) {
+  let best = -1, weit = Infinity;
+  waende(poly).forEach((w, i) => { const s = Math.min(w.laenge, Math.max(0, (x - w.a[0]) * w.u[0] + (z - w.a[1]) * w.u[1])), d = Math.hypot(w.a[0] + w.u[0] * s - x, w.a[1] + w.u[1] * s - z); if (d < weit) { weit = d; best = i; } });
+  return { wand: best, abstand: weit };
+}

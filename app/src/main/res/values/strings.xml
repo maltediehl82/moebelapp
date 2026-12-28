@@ -22,7 +22,25 @@
     <string name="video_aufnehmen">Video aufnehmen</string>
     <string name="auswaehlen">Fotos oder Videos auswählen</string>
     <string name="aufnahmen">Aufnahmen</string>
-    <string name="stand_wartet">Die Umwandlung in ein 3D-Modell gibt es in dieser Testfassung noch nicht. Deine Aufnahmen bleiben auf dem Handy gespeichert.</string>
+    <string name="lizenzen">Lizenzen</string>
+    <string name="schliessen">Schließen</string>
+    <string name="umwandeln">In 3D umwandeln</string>
+    <string name="neu_umwandeln">Neu umwandeln</string>
+    <string name="neu_umwandeln_frage">Raum neu umwandeln?</string>
+    <string name="neu_umwandeln_text">Der Raum entsteht aus allen Aufnahmen neu. Deine hinzugefügten Möbel bleiben. Umgeräumtes, eigene Maße, der Maßstab und berichtigte Wände gehen verloren.</string>
+    <string name="umwandlung_laeuft">Dein Raum entsteht</string>
+    <string name="umwandlung_offen_lassen">Das dauert einige Minuten. Lass die App so lange geöffnet. Die Aufnahmen verlassen dein Handy nicht.</string>
+    <string name="schritt_bilder">%1$d %%: Die schärfsten Bilder werden ausgesucht</string>
+    <string name="schritt_erkennen">%1$d %%: Entfernungen und Möbel werden erkannt</string>
+    <string name="schritt_wege">%1$d %%: Die Bilder werden zusammengesetzt</string>
+    <string name="schritt_flaechen">%1$d %%: Wände, Boden und Möbel werden gebaut</string>
+    <string name="umwandlung_gescheitert">Daraus ist kein Raum entstanden</string>
+    <string name="zu_wenig_bilder">Es braucht mindestens zwei Fotos oder ein kurzes Video. Ergänze weitere Aufnahmen.</string>
+    <string name="nicht_verbunden">Die Bilder zeigen zu wenig Gemeinsames. Ergänze Aufnahmen, auf denen dieselben Möbel aus verschiedenen Richtungen zu sehen sind, oder filme den Raum einmal langsam ringsum.</string>
+    <string name="kein_grundriss">Es sind zu wenige Wände zu erkennen. Filme auch die Ecken und die Stellen, an denen die Wand den Boden oder die Decke trifft.</string>
+    <string name="umwandlung_speicher">Der Arbeitsspeicher reicht gerade nicht. Schließe andere Apps und versuche es noch einmal.</string>
+    <string name="umwandlung_fehler">Unterwegs ist ein Fehler aufgetreten. Prüfe, ob genug Speicher frei ist, und versuche es noch einmal.</string>
+    <string name="unvollstaendig">Hier fehlt noch etwas</string>
     <string name="stand_fertig">3D-Modell ist fertig</string>
     <string name="raum_oeffnen">Raum betreten</string>
     <string name="raum_loeschen_frage">Raum mit allen Aufnahmen löschen?</string>
@@ -58,6 +76,14 @@
     <string name="mass_fehler">1 bis 600 cm</string>
     <string name="bild_fehler">Dieses Bild lässt sich nicht öffnen.</string>
     <string name="masse">%1$d × %2$d × %3$d cm</string>
+    <plurals name="wand_fehlt">
+        <item quantity="one">Ein Stück Wand war nicht zu erkennen, etwa %2$s m lang. Im Raum ist es gelb gestreift. Zieh die Wand dort zurecht, oder filme die Stelle nach und wandle neu um.</item>
+        <item quantity="other">%1$d Wandstücke waren nicht zu erkennen, zusammen etwa %2$s m lang. Im Raum sind sie gelb gestreift. Zieh die Wände dort zurecht, oder filme die Stellen nach und wandle neu um.</item>
+    </plurals>
+    <plurals name="bilder_ohne">
+        <item quantity="one">Ein Bild passte zu keinem anderen und wurde weggelassen.</item>
+        <item quantity="other">%d Bilder passten zu keinem anderen und wurden weggelassen.</item>
+    </plurals>
     <plurals name="anzahl_aufnahmen">
         <item quantity="one">%d Aufnahme</item>
         <item quantity="other">%d Aufnahmen</item>

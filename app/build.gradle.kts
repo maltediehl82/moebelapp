@@ -12,8 +12,10 @@ android {
         applicationId = "app.moebelapp"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
+        // Handys ab Android 10 rechnen mit arm64. Nur der Emulator im automatischen Test braucht x86_64.
+        ndk { abiFilters += if (providers.gradleProperty("emulator").isPresent) "x86_64" else "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,6 +57,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.opencv)
+    implementation(libs.onnxruntime)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     androidTestImplementation(platform(libs.compose.bom))

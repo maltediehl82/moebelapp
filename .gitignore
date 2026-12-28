@@ -12,3 +12,5 @@ captures/
 ergebnis.txt
 bilder/
 __pycache__/
+umwandlung/pruefstand/.gradle/
+umwandlung/pruefstand/build/

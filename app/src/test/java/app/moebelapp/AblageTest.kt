@@ -43,6 +43,20 @@ class AblageTest {
         assertTrue(JSONObject(ablage.auftrag(null, "Beispiel", "https://x")).isNull("anordnung"))
     }
 
+    @Test fun `Neue Umwandlung ersetzt den Raum erst bei Erfolg und behält eigene Möbel`() {
+        val r = ablage.raumAnlegen("Flur"); assertThrows(java.io.IOException::class.java) { ablage.szeneUebernehmen(r.id) }
+        val luecke = """{"version":1,"hinweise":[{"art":"wand","wand":1,"von":1,"bis":2.5},{"art":"bilder","anzahl":3}]}"""
+        File(ablage.baustelle(r.id), "szene.json").writeText(luecke); ablage.szeneUebernehmen(r.id)
+        assertTrue(ablage.raum(r.id)!!.fertig); assertEquals(listOf(1.5) to 3, ablage.maengel(r.id))
+        ablage.anordnungSichern(r.id, """{"version":1,"massstab":{"faktor":2},"raum":{"luecken":[]},"teile":{"sofa1":{"x":1},"neu-1":{"x":2,"d":{"name":"Schrank"}}}}""")
+        assertEquals(emptyList<Double>() to 3, ablage.maengel(r.id))
+        ablage.baustelle(r.id); assertThrows(java.io.IOException::class.java) { ablage.szeneUebernehmen(r.id) }
+        assertTrue(ablage.raum(r.id)!!.fertig)
+        File(ablage.baustelle(r.id), "szene.json").writeText("""{"version":1,"hinweise":[]}"""); ablage.szeneUebernehmen(r.id)
+        val a = ablage.anordnung(r.id)!!; assertEquals(setOf("neu-1"), a.getJSONObject("teile").keySet()); assertFalse(a.has("massstab")); assertFalse(a.has("raum"))
+        assertEquals(emptyList<Double>() to 0, ablage.maengel(r.id))
+    }
+
     @Test fun `Beschädigte Dateien werden übergangen`() {
         File(ordner.root, "raeume/kaputt").mkdirs()
         File(ordner.root, "raeume/kaputt/raum.json").writeText("{halb")

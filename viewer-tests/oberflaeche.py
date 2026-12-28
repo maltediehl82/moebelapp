@@ -130,6 +130,32 @@ with sync_playwright() as p:
     t = s.evaluate("()=>{const p=__pruef,t=[...p.teile.values()].find(t=>t.extra);return [t.b,t.h,t.t,p.frei(t,t.x,t.z)]}")
     assert t == [0.9, 1.2, 0.4, True], f"Eigenes Möbel verändert: {t}"
     s.click("#neu"); s.click("text=Neues Möbel aus einem Bild"); assert s.evaluate("()=>window.bild===1")
+
+    # Fehlende Wand: Meldung, zurechtziehen, bestätigen, teilen, Maße eintragen, Rückgängig, Neuladen
+    leer = {"version": 1, "name": "Lücke", "massstab": "offen", "massstabGrund": ["Raumhöhe"], "raum": {"umriss": [[0, 0], [5, 0], [5, 4], [0, 4]], "hoehe": 2.5,
+            "wandbilder": [{"wand": 0, "datei": foto_url}]}, "start": {"x": 2.5, "z": 2, "blick": [2.5, 1.2, 0]},
+            "hinweise": [{"art": "wand", "wand": 1, "von": 1, "bis": 3}, {"art": "wand", "wand": 2, "von": 0, "bis": 1.5}, {"art": "bilder", "anzahl": 2}],
+            "gegenstaende": [{"id": "bild", "name": "Wandbild", "bauart": "bild", "halt": "wand", "masse": [0.6, 0.4, 0.02], "position": [4.988, 1.4, 2], "drehung": -90, "optionen": {}},
+                             {"id": "stuhl", "name": "Stuhl", "bauart": "stuhl", "masse": [0.45, 0.8, 0.5], "position": [4.5, 0, 3.4]}]}
+    s.close(); s = b.new_page(viewport={"width": 412, "height": 892}); s.on("pageerror", lambda e: fehler.append(str(e))); s.on("console", lambda m: m.type == "error" and fehler.append(m.text))
+    s.route("**/luecke/szene.json", lambda q: q.fulfill(json=leer))
+    s.add_init_script("window.MoebelApp={start:()=>JSON.stringify({szene:'luecke/szene.json',name:'Lücke',einfuegen:null,anordnung:JSON.parse(sessionStorage.a||'null'),moebel:[]}),speichern:j=>{sessionStorage.a=j},zurueck(){window.raus=1},neuesMoebel(){}}")
+    s.goto(f"http://127.0.0.1:{srv.server_port}/index.html"); da(); s.wait_for_timeout(500)
+    assert s.is_visible("#meldung") and "2 Stellen" in s.inner_text("#mtext") and "3,5 m" in s.inner_text("#mtext"), s.inner_text("#mtext"); foto("9-meldung")
+    umriss = lambda: s.evaluate("()=>__pruef.def().raum.umriss.map(p=>p.map(v=>+v.toFixed(3)))"); luecken = lambda: s.evaluate("()=>__pruef.def().raum.luecken.map(l=>l.wand)")
+    stelle = lambda x, z: s.evaluate("""([x,z])=>{const {kamera}=__pruef,v=kamera.position.clone().set(x,2.5,z).project(kamera);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}""", [x, z])
+    s.click("#mwaende"); s.wait_for_timeout(700); assert s.is_visible("#wastimmt"); foto("10-waende")
+    a, z = stelle(5, 2), stelle(5.6, 2); zug(a, z[0] - a[0], z[1] - a[1]); s.wait_for_timeout(300)
+    u = umriss(); assert abs(u[1][0] - 5.6) < .08 and u[1][0] == u[2][0] and u[0] == [0, 0], u; assert luecken() == [2], luecken()
+    assert abs(lage("bild")[0] - u[1][0] + .012) < .01, "Wandbild blieb zurück"
+    a = stelle(2, 4); s.mouse.click(*a); s.click("#wastimmt"); assert luecken() == []
+    a = stelle(0, 2); s.mouse.click(*a); s.click("#wateilen"); assert len(umriss()) == 5
+    a, z = stelle(0, 3), stelle(-.7, 3); zug(a, z[0] - a[0], z[1] - a[1]); assert len(umriss()) == 6, umriss(); foto("11-nische")
+    s.click("#rueckgaengig"); s.wait_for_timeout(300); assert len(umriss()) == 5
+    a = stelle(2, 0); s.mouse.click(*a); s.fill("#walaenge", "480"); s.fill("#wahoehe", "262,5"); s.click("#waok"); s.wait_for_timeout(200)
+    assert umriss()[1] == [4.8, 0] and hoehe() == 2.625, (umriss(), hoehe()); assert s.evaluate("()=>{const p=__pruef,t=p.teile.get('stuhl');return p.frei(t,t.x,t.z)}"), "Stuhl steht außerhalb"
+    s.click("#wazu"); s.wait_for_timeout(200); assert s.is_visible("#aufmass"), "Nach den Wänden folgt der Maßstab"; fertigU = umriss(); s.fill("#alaenge", "2"); s.click("#aok"); s.wait_for_timeout(300); da()
+    assert abs(umriss()[1][0] - 9.6) < .01 and not s.is_visible("#meldung"), umriss(); foto("12-danach")
     b.close()
 fehler = [f for f in fehler if "GPU" not in f and "favicon" not in f]
 assert not fehler, fehler

@@ -1,5 +1,7 @@
 # Versuch: Grundriss ohne Handarbeit
 
+Abgelöst durch die Umwandlung in der App, hier nur noch als Vergleichsrechnung.
+
 Vorstufe am Rechner für die Umwandlung in der App. Reihenfolge: `bilder.py` (scharfe Einzelbilder aus `video.mp4`), `sfm.py` (Kameraweg mit pycolmap), `waende.py` (Lot, Wandrichtungen, Grundriss, fehlende Belege).
 
 Ergebnis am 28.12.2026 mit einem 23 Sekunden langen Handyvideo über drei Raumbereiche:

@@ -55,6 +55,7 @@ fun StartSeite(
     var neuerRaum by rememberSaveable { mutableStateOf(false) }
     var loeschen by remember { mutableStateOf<Moebel?>(null) }
     var sichern by rememberSaveable { mutableStateOf(false) }
+    var lizenzen by rememberSaveable { mutableStateOf(false) }
     var laedt by remember { mutableStateOf(false) }
     val laden = rememberLaden({ laedt = it }) { raeume = ablage.raeume(); moebel = ablage.moebel() }
 
@@ -116,6 +117,7 @@ fun StartSeite(
                         }
                     }
                 }
+                item { TextButton({ lizenzen = true }) { Text(stringResource(R.string.lizenzen)) } }
             } else {
                 if (moebel.isEmpty()) item { Leer(stringResource(R.string.keine_moebel)) }
                 items(moebel, key = { it.id }) { m ->
@@ -135,6 +137,7 @@ fun StartSeite(
         }
     }
 
+    if (lizenzen) LizenzDialog { lizenzen = false }
     if (sichern) SichernDialog(ablage, null) { sichern = false }
     if (neuerRaum) NameDialog(schliessen = { neuerRaum = false }) { name -> neuerRaum = false; raum(ablage.raumAnlegen(name).id) }
     loeschen?.let { m ->

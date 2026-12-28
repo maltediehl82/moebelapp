@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BAUARTEN } from './bauarten.js';
-import { baueRaum, baueHimmel } from './raum.js';
+import { ankern, baueRaum, baueHimmel } from './raum.js';
 import * as G from './geometrie.js';
 import * as S from './massstab.js';
 
@@ -27,6 +27,7 @@ const sonne = new THREE.DirectionalLight('#fff0d8', 4.2); sonne.castShadow = tru
 const streulicht = new THREE.HemisphereLight('#e8f0f8', '#b89a78', 0.7); szene.add(streulicht);
 
 let schmutzig = true, abend = false, vonOben = false, raum, def, gewaehlt = null;
+let raumEigen = false, raumUrsprung = null; // berichtigte Wände, Stand vor jeder Berichtigung
 let massstab = { faktor: 1, bestaetigt: true, grund: [] };
 const teile = new Map(), verlauf = [], blick = { w: 0, n: -0.08 }, ort = { x: 0, z: 0 }, karte = { x: 0, z: 0, h: 9, quer: false };
 const neuZeichnen = (schatten = false) => { schmutzig = true; if (schatten) renderer.shadowMap.needsUpdate = true; };
@@ -50,8 +51,10 @@ async function ladeModell(d) {
 }
 const kontakt = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(10px)'; x.fillStyle = '#000'; x.fillRect(24, 24, 80, 80); return new THREE.CanvasTexture(c); })();
 
+/** Bilddateien in `optionen` liegen neben der Szene; vollständige Adressen (eigene Möbel) bleiben. */
+const bilderAufloesen = (o) => { const n = { ...o }; for (const k of ['bild', 'vorn', 'oben']) if (n[k]) n[k] = new URL(n[k], wurzel).href; return n; };
 async function anlegen(d, extra = false) {
-  const g = d.modell ? await ladeModell(d) : (BAUARTEN[d.bauart] || BAUARTEN.foto)(d.masse, d.optionen || (d.farbe ? { farbe: d.farbe } : {}));
+  const g = d.modell ? await ladeModell(d) : (BAUARTEN[d.bauart] || BAUARTEN.foto)(d.masse, bilderAufloesen(d.optionen || (d.farbe ? { farbe: d.farbe } : {})));
   const t = { id: d.id, d, g, extra, b: d.masse[0], h: d.masse[1], t: d.masse[2], eigen: null, x: d.position[0], y: d.position[1], z: d.position[2], w: (d.drehung || 0) * GRAD, halt: d.halt || 'boden', klein: !!d.klein, ablage: !!d.ablage, flach: d.masse[1] < 0.05, an: false, weg: false, auf: null };
   g.traverse((o) => { if (o.isMesh) o.userData.teil = t.id; });
   if (t.halt === 'boden' && !t.flach) {
@@ -106,9 +109,9 @@ function drehen(t, d) {
 function schalte(t, an = !t.an) { t.an = an; t.g.userData.schalten?.(an); neuZeichnen(); }
 
 // ---------- Anordnung sichern und Rückgängig ----------
-const stand = () => JSON.stringify({ version: 1, abend, tueren: raum.tueren.map((t) => t.offen), massstab: { faktor: massstab.faktor, bestaetigt: massstab.bestaetigt }, teile: Object.fromEntries([...teile.values()].map((t) => [t.id, { x: +t.x.toFixed(4), y: +t.y.toFixed(4), z: +t.z.toFixed(4), w: +t.w.toFixed(4), an: t.an, weg: t.weg, auf: t.auf, ...(t.eigen ? { m: t.eigen } : {}), ...(t.extra ? { d: t.d } : {}) }])) });
+const stand = () => JSON.stringify({ version: 1, abend, tueren: raum.tueren.map((t) => t.offen), massstab: { faktor: massstab.faktor, bestaetigt: massstab.bestaetigt }, ...(raumEigen ? { raum: raumDaten() } : {}), teile: Object.fromEntries([...teile.values()].map((t) => [t.id, { x: +t.x.toFixed(4), y: +t.y.toFixed(4), z: +t.z.toFixed(4), w: +t.w.toFixed(4), an: t.an, weg: t.weg, auf: t.auf, ...(t.eigen ? { m: t.eigen } : {}), ...(t.extra ? { d: t.d } : {}) }])) });
 async function herstellen(json) {
-  const s = JSON.parse(json);
+  const s = JSON.parse(json); if (JSON.stringify(s.raum) !== (raumEigen ? JSON.stringify(raumDaten()) : undefined)) { raumSetzen(s.raum ?? raumUrsprung); raumEigen = !!s.raum; }
   for (const [id, v] of Object.entries(s.teile)) { let t = teile.get(id); if (!t && v.d) { try { t = await anlegen(v.d, true); } catch { continue; } } if (t) { const { an, d, m, ...lage } = v; Object.assign(t, lage); massSetzen(t, m); setzen(t); schalte(t, an); } }
   for (const t of teile.values()) if (t.extra && !s.teile[t.id]) { if (gewaehlt === t) waehle(null); szene.remove(t.g); teile.delete(t.id); neuZeichnen(true); }
   if (gewaehlt?.weg) waehle(null); else waehle(gewaehlt); raum.tueren.forEach((t, i) => { if (s.tueren && i in s.tueren) tuerStellen(t, s.tueren[i]); }); tageszeit(s.abend);
@@ -214,13 +217,94 @@ function tageszeit(j) {
 }
 $('abend').onclick = () => { merken(); tageszeit(!abend); fertig(); if (abend && ![...teile.values()].some((t) => t.an)) hinweis('Tippe eine Lampe an, um sie einzuschalten.'); };
 $('oben').onclick = () => { vonOben = !vonOben; $('oben').setAttribute('aria-pressed', vonOben); $('oben').textContent = vonOben ? 'Hineingehen' : 'Von oben'; document.body.classList.toggle('von-oben', vonOben); himmel.visible = !vonOben; neuZeichnen(); };
-$('zurueck').onclick = () => (app ? app.zurueck() : history.back()); window.zurueckTaste = () => { if ($('lager').open) $('lager').close(); else if (latte) aufmassEnde(); else if (gewaehlt) waehle(null); else return false; return true; };
+$('zurueck').onclick = () => (app ? app.zurueck() : history.back()); window.zurueckTaste = () => { if ($('lager').open) $('lager').close(); else if (wandArbeit) waendeEnde(); else if (!$('meldung').hidden) meldungZu(); else if (latte) aufmassEnde(); else if (gewaehlt) waehle(null); else return false; return true; };
 
+const kartenHoehe = () => { if (!wandArbeit) return karte.h; const H = def.raum.hoehe, frei = Math.max(0.35, ($('waende').getBoundingClientRect().top - 60) / innerHeight); return H + (karte.h - H) / frei; };
 function kameraSetzen() {
-  if (vonOben) { kamera.fov = 45; kamera.position.set(karte.x, karte.h, karte.z); kamera.up.set(karte.quer ? 1 : 0, 0, karte.quer ? 0 : -1); kamera.lookAt(karte.x, 0, karte.z); }
+  // Beim Anpassen der Wände bleibt der ganze Grundriss über dem Bedienfeld sichtbar.
+  if (vonOben && wandArbeit) { const u = innerHeight - $('waende').getBoundingClientRect().top; kamera.setViewOffset(innerWidth, innerHeight, 0, u / 2 - 28, innerWidth, innerHeight); } else if (kamera.view) kamera.clearViewOffset();
+  if (vonOben) { kamera.fov = 45; kamera.position.set(karte.x, kartenHoehe(), karte.z); kamera.up.set(karte.quer ? 1 : 0, 0, karte.quer ? 0 : -1); kamera.lookAt(karte.x, 0, karte.z); }
   else { kamera.fov = innerWidth < innerHeight ? 72 : 58; kamera.position.set(ort.x, AUGE, ort.z); kamera.rotation.set(blick.n, blick.w, 0, 'YXZ'); }
   kamera.updateProjectionMatrix(); kamera.updateMatrixWorld();
 }
+
+// ---------- Wände nachbessern ----------
+let wandArbeit = null; // { i: gewählte Wand, davor: Ansicht vor dem Öffnen }
+const raumDaten = () => { const r = def.raum; return JSON.parse(JSON.stringify({ umriss: r.umriss, hoehe: r.hoehe, oeffnungen: r.oeffnungen || [], wandbilder: r.wandbilder || [], luecken: r.luecken || [] })); };
+const wandLinien = new THREE.Group(); wandLinien.visible = false; szene.add(wandLinien);
+const linienStoff = (farbe) => new THREE.MeshBasicMaterial({ color: farbe, depthTest: false, transparent: true, toneMapped: false }), wandStoffe = [linienStoff('#f4f6f8'), linienStoff('#f5c518')], wandKoerper = new THREE.BoxGeometry(1, 0.02, 1);
+function raumBauen() {
+  const offen = raum?.tueren.map((t) => t.offen); if (raum) { szene.remove(raum.gruppe); raum.gruppe.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }
+  raum = baueRaum({ ...def.raum, fertig: () => neuZeichnen() }, (d) => new URL(d, wurzel).href); szene.add(raum.gruppe); offen?.forEach((o, i) => raum.tueren[i] && tuerStellen(raum.tueren[i], o)); neuZeichnen(true);
+}
+function raumSetzen(r) { Object.assign(def.raum, structuredClone(r)); raumBauen(); if (renderer.domElement.width) groesse(); if (wandArbeit) { if (wandArbeit.i >= def.raum.umriss.length) wandArbeit.i = -1; wandWaehlen(wandArbeit.i); } }
+function linienZeigen(umriss, i) {
+  wandLinien.clear(); G.waende(umriss).forEach((w, k) => { const m = new THREE.Mesh(wandKoerper, wandStoffe[+(k === i)]); m.scale.set(w.laenge + 0.05, 1, k === i ? 0.13 : 0.05); m.position.set((w.a[0] + w.b[0]) / 2, def.raum.hoehe + 0.05, (w.a[1] + w.b[1]) / 2); m.rotation.y = w.winkel; m.renderOrder = k === i ? 8 : 7; m.raycast = () => {}; wandLinien.add(m); }); neuZeichnen();
+}
+const cmText = (v) => (Math.round(v * 1000) / 10).toLocaleString('de-DE', { useGrouping: false });
+function wandWaehlen(i) {
+  wandArbeit.i = i; linienZeigen(def.raum.umriss, i); $('waform').hidden = i < 0; $('waname').textContent = i < 0 ? 'Wände anpassen' : 'Gewählte Wand'; const L = def.raum.luecken || [];
+  if (i < 0) { $('wainfo').textContent = L.length ? 'Tippe eine gelb gestreifte Wand an und zieh sie an ihren Platz.' : 'Tippe eine Wand an und zieh sie an ihren Platz.'; return; }
+  $('wainfo').textContent = L.some((l) => l.wand === i) ? 'Ein Teil davon war nicht zu sehen. Zieh die Wand zurecht oder bestätige sie.' : 'Ziehen verschiebt sie. Teilen macht daraus zwei Stücke, zum Beispiel für eine Nische.';
+  $('walaenge').value = cmText(raum.waende[i].laenge); $('wahoehe').value = cmText(def.raum.hoehe); $('wastimmt').hidden = !L.some((l) => l.wand === i); $('waok').disabled = true;
+}
+/** Setzt einen geänderten Umriss samt allem, was an den Wänden hängt. `erledigt`: Wand, deren Lücken damit geklärt sind. */
+function umrissSetzen(neu, bewegt = -1, erledigt = bewegt) {
+  const r = def.raum, alt = r.umriss, W = raum.waende; if (!G.gueltig(neu.umriss, alt)) { hinweis('So überschneiden sich Wände.'); return false; }
+  const O = G.mitnehmen(r.oeffnungen || [], alt, neu); if (O.length < (r.oeffnungen || []).length) { hinweis('Dort ist eine Tür oder ein Fenster im Weg.'); return false; }
+  const s = stand(), haengt = [...teile.values()].filter((t) => t.halt === 'wand').map((t) => [t, W.map((w, i) => { const u = (t.x - w.a[0]) * w.u[0] + (t.z - w.a[1]) * w.u[1]; return [Math.abs((t.x - w.a[0]) * w.n[0] + (t.z - w.a[1]) * w.n[1]) + (Math.cos(t.w - w.winkel) > 0.99 && u > -0.05 && u < w.laenge + 0.05 ? 0 : 99), i]; }).sort((a, b) => a[0] - b[0])[0][1]]);
+  const luecken = G.mitnehmen((r.luecken || []).filter((l) => l.wand !== erledigt).map((l) => ({ ...l, breite: l.bis - l.von })), alt, neu).map(({ breite, ...l }) => ({ ...l, bis: l.von + breite }));
+  const bilder = neu.herkunft.flatMap((h, k) => (r.wandbilder || []).filter((b) => b.wand === h).map((b) => ({ ...b, wand: k })));
+  Object.assign(r, { umriss: neu.umriss, oeffnungen: O, luecken, wandbilder: bilder }); raumEigen = true; raumBauen();
+  if (bewegt >= 0) { const k = neu.herkunft.indexOf(bewegt), w = raum.waende[k], v = W[bewegt]; if (w) { const d = (w.a[0] - v.a[0]) * v.n[0] + (w.a[1] - v.a[1]) * v.n[1]; for (const [t, i] of haengt) if (i === bewegt) { t.x += v.n[0] * d; t.z += v.n[1] * d; setzen(t); } } }
+  // Was jetzt draußen stünde, rückt auf den nächsten freien Platz.
+  for (const t of teile.values()) if (!t.weg && t.halt === 'boden' && !t.auf && !G.imRaum(fuss(t), r.umriss)) { const p = G.freierPlatz([t.x, t.z], (x, z) => frei(t, x, z)); if (p) versetzen(t, ...p); }
+  if (!G.imRaum(G.ecken(ort.x, ort.z, 0.3, 0.3, 0), r.umriss)) { const p = G.freierPlatz([ort.x, ort.z], begehbar); if (p) [ort.x, ort.z] = p; }
+  verlauf.push(s); $('rueckgaengig').disabled = false; groesse(); speichern(stand()); return true;
+}
+function waendeStart(ausMeldung = false) {
+  waehle(null); wandArbeit = { i: -1, davor: vonOben, danach: ausMeldung }; if (!vonOben) $('oben').click(); document.body.classList.add('waende'); $('waende').hidden = false; wandLinien.visible = true;
+  const l = def.raum.luecken?.[0]; wandWaehlen(l ? l.wand : -1);
+}
+function waendeEnde() { const zurueck = !wandArbeit.davor, { danach } = wandArbeit; wandArbeit = null; wandLinien.visible = false; $('waende').hidden = true; document.body.classList.remove('waende'); if (zurueck && vonOben) $('oben').click(); neuZeichnen(); if (danach && !massstab.bestaetigt) aufmassStart(); }
+$('wandauf').onclick = () => waendeStart(); $('wazu').onclick = waendeEnde;
+$('wastimmt').onclick = () => { const i = wandArbeit.i; if (umrissSetzen({ umriss: def.raum.umriss, herkunft: def.raum.umriss.map((_, k) => k) }, -1, i)) { const l = def.raum.luecken[0]; wandWaehlen(l ? l.wand : -1); hinweis(l ? 'Bestätigt. Hier fehlt noch ein Stück.' : 'Alle Wände bestätigt.'); } };
+$('wateilen').onclick = () => {
+  const i = wandArbeit.i, l = raum.waende[i].laenge, belegt = (s) => (def.raum.oeffnungen || []).some((o) => o.wand === i && s > o.von - 0.05 && s < o.von + o.breite + 0.05); if (l < 0.6) return hinweis('Diese Wand ist zu kurz zum Teilen.');
+  const luecke = (def.raum.luecken || []).find((x) => x.wand === i), wunsch = luecke ? [luecke.von, luecke.bis] : [], s = [...wunsch, ...[0.5, 0.4, 0.6, 0.3, 0.7].map((q) => l * q)].find((x) => x > 0.25 && x < l - 0.25 && !belegt(x)); if (s === undefined) return hinweis('Zwischen Türen und Fenstern ist kein Platz zum Teilen.');
+  if (umrissSetzen(G.wandTeilen(def.raum.umriss, i, s), -1, luecke ? -1 : i)) { wandWaehlen(luecke && luecke.von > 0.25 && s === luecke.von ? i + 1 : i); hinweis('Geteilt. Jetzt lassen sich beide Stücke einzeln ziehen.'); }
+};
+const wandZahl = (id, von, bis) => { const v = Number($(id).value.trim().replace(',', '.')) / 100; return v >= von && v <= bis ? v : null; };
+for (const id of ['walaenge', 'wahoehe']) $(id).oninput = () => { $('waok').disabled = !(wandZahl('walaenge', 0.1, 30) && wandZahl('wahoehe', 1.5, 8)); };
+$('waform').onsubmit = (e) => {
+  e.preventDefault(); const l = wandZahl('walaenge', 0.1, 30), h = wandZahl('wahoehe', 1.5, 8), i = wandArbeit.i, n = def.raum.umriss.length; if (!l || !h) return; document.activeElement?.blur();
+  if (Math.abs(h - def.raum.hoehe) > 0.0006) {
+    const zuHoch = [...teile.values()].find((t) => !t.weg && t.halt !== 'decke' && t.y + t.h > h); if (zuHoch) return hinweis(`Zu niedrig: ${zuHoch.d.name} passt dann nicht mehr hinein.`); if ((def.raum.oeffnungen || []).some((o) => o.unten + o.hoehe > h)) return hinweis('Zu niedrig für Türen und Fenster.');
+    merken(); const d = h - def.raum.hoehe; def.raum.hoehe = h; raumEigen = true; for (const t of teile.values()) if (t.halt === 'decke') { t.y = Math.max(0, t.y + d); setzen(t); } raumBauen(); speichern(stand());
+  }
+  const dl = l - raum.waende[i].laenge;
+  if (Math.abs(dl) > 0.0006) { // Die Länge ändert sich, indem die nächste Wand mitgeht.
+    const nach = (i + 1) % n, w = raum.waende[i], v = raum.waende[nach], q = v.n[0] * w.u[0] + v.n[1] * w.u[1]; if (Math.abs(q) < 0.2) return hinweis('Zieh hier lieber das Nachbarstück an seinen Platz.');
+    if (!umrissSetzen(G.wandVersetzen(def.raum.umriss, nach, dl * q), nach, -1)) return;
+  }
+  wandWaehlen(Math.min(i, def.raum.umriss.length - 1)); hinweis('Maße übernommen.');
+};
+function wandGriff(e) { treffer(e, []); const p = ebene(def.raum.hoehe); return p && [p.x, p.z]; }
+function wandZiehen(e) {
+  const p = wandGriff(e); if (!p) return; const w = raum.waende[geste.wand]; geste.d = (p[0] - geste.von[0]) * w.n[0] + (p[1] - geste.von[1]) * w.n[1];
+  // An der Flucht anderer Wände einrasten
+  for (const v of raum.waende) if (Math.abs(v.u[0] * w.n[0] + v.u[1] * w.n[1]) < 0.02) { const s = (v.a[0] - w.a[0]) * w.n[0] + (v.a[1] - w.a[1]) * w.n[1]; if (Math.abs(s) > 0.001 && Math.abs(geste.d - s) < 0.06) geste.d = s; }
+  const neu = G.wandVersetzen(def.raum.umriss, geste.wand, geste.d); if (G.gueltig(neu.umriss, def.raum.umriss)) { geste.neu = neu; linienZeigen(neu.umriss, neu.herkunft.indexOf(geste.wand)); }
+}
+
+// ---------- Meldung: Hier war keine Wand zu sehen ----------
+function meldungZeigen() {
+  const L = def.raum.luecken, m = L.reduce((s, l) => s + l.bis - l.von, 0).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  $('mtext').textContent = `${L.length === 1 ? 'An einer Stelle war' : `An ${L.length} Stellen war`} auf deinen Aufnahmen keine Wand zu erkennen, zusammen etwa ${m} m. Die Wand ist dort nur vermutet und gelb gestreift.`; $('mfilmen').hidden = !app; $('meldung').hidden = false; document.body.classList.add('meldung');
+  const l = L.reduce((a, b) => (b.bis - b.von > a.bis - a.von ? b : a)), w = raum.waende[l.wand], s = (l.von + l.bis) / 2; blick.w = Math.atan2(ort.x - w.a[0] - w.u[0] * s, ort.z - w.a[1] - w.u[1] * s); blick.n = -0.1; neuZeichnen();
+}
+function meldungZu(weiter = true) { $('meldung').hidden = true; document.body.classList.remove('meldung'); if (weiter && !massstab.bestaetigt) aufmassStart(); }
+$('mspaeter').onclick = () => meldungZu(); $('mfilmen').onclick = () => app.zurueck(); $('mwaende').onclick = () => { meldungZu(false); waendeStart(true); };
 
 // ---------- Aufmaß: eine Messlatte im Raum, deren Enden der Nutzer zieht ----------
 let latte = null;
@@ -284,7 +368,11 @@ const ebene = (h) => { const p = new THREE.Vector3(); return strahl.ray.intersec
 const B = $('bild');
 B.addEventListener('pointerdown', (e) => {
   try { B.setPointerCapture(e.pointerId); } catch { /* egal */ } zeiger.set(e.pointerId, e);
-  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; if (!geste?.bewegt) geste = null; if (vonOben) geste = { art: 'zoom', d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), h: karte.h, bewegt: true }; return; }
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; if (!geste?.bewegt || geste.wand !== undefined) geste = null; if (wandArbeit) wandWaehlen(wandArbeit.i); if (vonOben) geste = { art: 'zoom', d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), h: karte.h, bewegt: true }; return; }
+  if (wandArbeit) {
+    const p = wandGriff(e), px = (2 * Math.tan(22.5 * GRAD) * (kartenHoehe() - def.raum.hoehe)) / innerHeight, n = p && G.naechsteWand(def.raum.umriss, p); geste = { art: 'wand', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, bewegt: false };
+    if (n && n.abstand < 32 * px) { geste.wand = n.wand; geste.von = p; if (n.wand !== wandArbeit.i) wandWaehlen(n.wand); } return;
+  }
   const u = latte ? null : teilUnter(e); geste = { art: 'blick', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, u, bewegt: false };
   if (u?.t && (u.t === gewaehlt || (vonOben && !u.t.flach))) { const h = Math.min(u.punkt.y, AUGE - 0.25); treffer(e, []); const p = ebene(vonOben ? u.punkt.y : h); geste.art = 'ziehen'; geste.hoehe = vonOben ? u.punkt.y : h; geste.ab = p ? [u.t.x - p.x, u.t.z - p.z] : [0, 0]; }
 });
@@ -293,6 +381,7 @@ B.addEventListener('pointermove', (e) => {
   if (geste.art === 'zoom') { if (zeiger.size < 2) return; const [a, b] = [...zeiger.values()]; karte.h = Math.min(30, Math.max(4, (geste.h * geste.d) / Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)))); return neuZeichnen(); }
   if (!geste.bewegt && Math.hypot(e.clientX - geste.x0, e.clientY - geste.y0) < 8) return;
   const erst = !geste.bewegt; geste.bewegt = true; const dx = e.clientX - geste.x, dy = e.clientY - geste.y; geste.x = e.clientX; geste.y = e.clientY;
+  if (geste.wand !== undefined) return wandZiehen(e);
   if (geste.art === 'ziehen') {
     const t = geste.u.t; if (erst) { merken(); if (gewaehlt !== t) waehle(t); }
     if (t.halt === 'wand') { const h = treffer(e, raum.wandNetze)[0]; if (h) anWand(t, h.object.userData.wand, h.point); return; }
@@ -304,6 +393,9 @@ B.addEventListener('pointermove', (e) => {
 function los(e) {
   if (!zeiger.delete(e.pointerId) || !geste) return;
   if (geste.art === 'zoom') { geste = null; return; }
+  if (geste.art === 'wand') {
+    const g = geste; geste = null; if (g.neu && e.type === 'pointerup' && umrissSetzen(g.neu, g.wand)) wandWaehlen(g.neu.herkunft.indexOf(g.wand)); else if (g.wand !== undefined) wandWaehlen(wandArbeit.i); else if (!g.bewegt) wandWaehlen(-1); return;
+  }
   if (geste.art === 'ziehen' && geste.bewegt) fertig(); else if (!geste.bewegt && e.type === 'pointerup') { const u = geste.u; if (u?.tuer) { merken(); tuerStellen(u.tuer, !u.tuer.offen); fertig(); } else waehle(u?.t ?? null); }
   geste = null;
 }
@@ -335,11 +427,12 @@ function takt(ms) {
 
 // ---------- Start ----------
 async function start() {
-  wurzel = new URL(auftrag.szene, location.href).href; def = await (await fetch(wurzel)).json(); if (def.version !== 1) throw new Error('unbekannte Fassung');
+  wurzel = new URL(auftrag.szene, location.href).href; def = await (await fetch(wurzel, { cache: 'no-store' })).json(); if (def.version !== 1) throw new Error('unbekannte Fassung');
   // Aus Bildern umgewandelte Räume tragen "massstab": "offen" und werden erst einmal geschätzt.
-  if (def.massstab === 'offen') { const s = S.schaetzen(def); massstab = { faktor: s.faktor, bestaetigt: false, grund: s.grund }; }
-  if (auftrag.anordnung?.massstab) Object.assign(massstab, auftrag.anordnung.massstab); def = S.skaliere(def, massstab.faktor);
-  $('titel').textContent = auftrag.name || def.name; raum = baueRaum({ ...def.raum, fertig: () => neuZeichnen() }, (d) => new URL(d, wurzel).href); szene.add(raum.gruppe);
+  if (def.massstab === 'offen') { const s = def.massstabGrund ? { faktor: 1, grund: def.massstabGrund } : S.schaetzen(def); massstab = { faktor: s.faktor, bestaetigt: false, grund: s.grund }; }
+  if (auftrag.anordnung?.massstab) Object.assign(massstab, auftrag.anordnung.massstab); ankern(def.raum); def.raum.luecken = (def.hinweise || []).filter((h) => h.art === 'wand').map(({ wand, von, bis }) => ({ wand, von, bis })); def = S.skaliere(def, massstab.faktor);
+  raumUrsprung = raumDaten(); if (auftrag.anordnung?.raum) { Object.assign(def.raum, structuredClone(auftrag.anordnung.raum)); raumEigen = true; }
+  $('titel').textContent = auftrag.name || def.name; raumBauen();
   if (def.raum.huelle) { const h = (await gltf.loadAsync(new URL(def.raum.huelle, wurzel).href)).scene; h.scale.setScalar(massstab.faktor); h.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); szene.add(h); raum.gruppe.visible = false; }
   const xs = def.raum.umriss.map((p) => p[0]), zs = def.raum.umriss.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2, r = Math.hypot(Math.max(...xs) - mx, Math.max(...zs) - mz) + 0.5;
   const f = (def.raum.oeffnungen || []).filter((o) => o.art === 'fenster').sort((a, b) => b.breite * b.hoehe - a.breite * a.hoehe)[0], n = f ? raum.waende[f.wand].n : [1, 0.3];
@@ -352,7 +445,7 @@ async function start() {
   for (const t of teile.values()) if (t.extra && !t.weg && t.halt === 'boden' && !frei(t, t.x, t.z)) { const p = G.freierPlatz([t.x, t.z], (x, z) => frei(t, x, z)); if (p) versetzen(t, ...p); }
   groesse(); addEventListener('resize', groesse);
   $('laden').remove(); renderer.setAnimationLoop(takt); const neu = auftrag.moebel.find((m) => m.id && m.id === auftrag.einfuegen);
-  if (!massstab.bestaetigt) aufmassStart(); else if (neu) await hinzufuegen(ausFoto(neu)); else hinweis('Tippe ein Möbel an, dann kannst du es ziehen.');
+  if (def.raum.luecken.length && !neu && !(auftrag.anordnung?.raum && massstab.bestaetigt)) meldungZeigen(); else if (!massstab.bestaetigt) aufmassStart(); else if (neu) await hinzufuegen(ausFoto(neu)); else hinweis('Tippe ein Möbel an, dann kannst du es ziehen.');
 }
 start().catch((e) => { console.error(e); $('laden').textContent = 'Dieser Raum lässt sich nicht öffnen. Die Szenendatei fehlt oder ist beschädigt.'; });
-window.__pruef = { massstab: () => massstab, def: () => def, teile, frei, waehle, schalte, ort, blick, kamera, stand, zeichne: neuZeichnen, renderer, szene };
+window.__pruef = { raum: () => raum, karte, massstab: () => massstab, def: () => def, teile, frei, waehle, schalte, ort, blick, kamera, stand, zeichne: neuZeichnen, renderer, szene };

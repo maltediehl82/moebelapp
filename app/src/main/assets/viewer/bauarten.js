@@ -49,6 +49,8 @@ function lampe(g, schirm, y, staerke, weite) {
   return g;
 }
 
+const bildLaden = (u) => new THREE.TextureLoader().loadAsync(u).then((x) => { x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; return x; });
+
 export const BAUARTEN = {
   sofa: (m, o) => polster(m, o, Math.max(2, Math.round((m[0] - 0.4) / 0.75))),
   sessel: (m, o) => polster(m, o, 1),
@@ -137,12 +139,12 @@ export const BAUARTEN = {
     return lampe(g, s, 0.02, 11, 9);
   },
 
-  teppich([b, h, t], { farbe = '#b9b0a0', streifen = '#7f7a70' }) {
+  teppich([b, h, t], { farbe = '#b9b0a0', streifen = '#7f7a70', bild }) {
     const g = new THREE.Group(), c = M.leinwand(512, Math.round((512 * t) / b), (x, w, k) => {
       const r = M.zufall(17); x.fillStyle = farbe; x.fillRect(0, 0, w, k); x.strokeStyle = streifen; x.lineWidth = 7; x.strokeRect(22, 22, w - 44, k - 44); x.lineWidth = 2; x.strokeRect(36, 36, w - 72, k - 72);
       for (let i = 0; i < 26000; i++) { x.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '40,32,22'},.09)`; x.fillRect(r() * w, r() * k, 2, 2); }
     });
-    const mat = M.stoff('#ffffff', 22); mat.map = M.textur(c);
+    const mat = M.stoff('#ffffff', 22); mat.map = M.textur(c); if (bild) g.userData.laden = bildLaden(bild).then((x) => { mat.map = x; mat.needsUpdate = true; });
     const p = teil(g, new THREE.PlaneGeometry(b, t).rotateX(-Math.PI / 2), mat, 0, h, 0); p.castShadow = false;
     quader(g, M.stoff(farbe), b, h * 0.9, t, 0, 0, 0, 0.004).castShadow = false;
     return g;
@@ -180,6 +182,26 @@ export const BAUARTEN = {
   vase([b, h], { farbe = '#2c5e6e' }) {
     const g = new THREE.Group(), P = [[0, 0], [0.55, 0], [0.8, 0.15], [1, 0.42], [0.75, 0.7], [0.4, 0.85], [0.5, 1], [0.42, 1], [0.32, 0.85]].map(([x, y]) => new THREE.Vector2((x * b) / 2, y * h));
     teil(g, new THREE.LatheGeometry(new THREE.SplineCurve(P).getPoints(40), 48), new THREE.MeshPhysicalMaterial({ color: farbe, roughness: 0.25, clearcoat: 0.7, side: THREE.DoubleSide }), 0, 0, 0); return g;
+  },
+
+  hocker([b, h, t], { farbe = '#6b4a35' }) { const g = new THREE.Group(), w = M.holz('#8a5d35'); kissen(g, M.stoff(farbe, 4), b, 0.09, t, 0, h - 0.09, 0, 0.01); beine(g, w, b, h - 0.08, t, 0.022, 0.05); return g; },
+
+  heizung([b, h, t], { farbe = '#eeece6' }) {
+    const g = new THREE.Group(), m = M.lack(farbe, 0.4); quader(g, m, b, h, t * 0.7, 0, 0, 0, 0.006);
+    for (let x = -b / 2 + 0.035; x < b / 2 - 0.02; x += 0.05) quader(g, m, 0.022, h - 0.06, 0.012, x, 0.03, t * 0.35 + 0.004, 0.005); return g;
+  },
+
+  /** Bett; `oben` ist die Draufsicht aus den Fotos, Fußende zeigt nach vorn. */
+  bett([b, h, t], { farbe = '#b9b2a6', oben }) {
+    const g = new THREE.Group(), hoch = Math.min(0.5, h), w = M.stoff(farbe); quader(g, M.holz('#a98a63'), b, 0.2, t, 0, 0.04, 0, 0.02); if (h > 0.62) quader(g, M.lack('#ebe6dd', 0.6), b, h, 0.05, 0, 0, -t / 2 + 0.025, 0.01);
+    const geo = new RoundedBoxGeometry(b, hoch - 0.2, t - 0.06, 10, 0.06), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / b + 0.5, 0.5 - p.getZ(i) / t);
+    const m = teil(g, geo, w, 0, 0.2 + (hoch - 0.2) / 2, 0.03); if (oben) g.userData.laden = bildLaden(oben).then((x) => { m.material = new THREE.MeshStandardMaterial({ map: x, roughness: 0.95 }); }); return g;
+  },
+
+  /** Kantiges Möbel mit dem entzerrten Foto auf der Vorderseite. */
+  kiste([b, h, t], { farbe = '#a08a70', vorn }) {
+    const g = new THREE.Group(); quader(g, M.lack(farbe, 0.6), b, h, t - 0.002, 0, 0, -0.001, 0.004);
+    if (vorn) { const f = teil(g, new THREE.PlaneGeometry(b, h), new THREE.MeshStandardMaterial({ roughness: 0.55 }), 0, h / 2, t / 2 + 0.001); f.castShadow = false; g.userData.laden = bildLaden(vorn).then((x) => { f.material.map = x; f.material.needsUpdate = true; }); } return g;
   },
 
   /** Möbel aus einem Foto: echter Körper in Originalgröße, Foto auf der Vorderseite. */

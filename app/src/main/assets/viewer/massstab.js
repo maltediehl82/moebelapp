@@ -30,13 +30,22 @@ export function skaliere(def, f) {
   n.raum.umriss = n.raum.umriss.map(m); n.raum.hoehe *= f;
   for (const o of n.raum.oeffnungen || []) for (const k of ['von', 'breite', 'unten', 'hoehe']) o[k] *= f;
   for (const d of n.gegenstaende) { d.position = m(d.position); d.masse = m(d.masse); }
-  n.start.x *= f; n.start.z *= f; if (n.start.blick) n.start.blick = m(n.start.blick);
+  raumMit(n.raum, f); n.start.x *= f; n.start.z *= f; if (n.start.blick) n.start.blick = m(n.start.blick);
   return n;
+}
+
+/** Fotos auf Wänden und Boden sowie gemeldete Lücken wachsen mit. */
+function raumMit(r, f) {
+  for (const b of r.wandbilder || []) if (b.anker) { b.anker.p = b.anker.p.map((v) => v * f); b.anker.laenge *= f; b.anker.hoehe *= f; }
+  if (r.bodenbild) for (const k of ['breite', 'tiefe', 'x', 'z']) if (k in r.bodenbild) r.bodenbild[k] *= f;
+  for (const l of r.luecken || []) { l.von *= f; l.bis *= f; }
 }
 
 /** Zieht eine gesicherte Anordnung mit. Eigene Möbel behalten ihre echten Maße, nur ihr Platz wandert. */
 export function skaliereAnordnung(a, f) {
-  const n = structuredClone(a); for (const t of Object.values(n.teile)) { t.x *= f; t.y *= f; t.z *= f; } return n;
+  const n = structuredClone(a); for (const t of Object.values(n.teile)) { t.x *= f; t.y *= f; t.z *= f; }
+  if (n.raum) { const r = n.raum; r.umriss = r.umriss.map((p) => p.map((v) => v * f)); r.hoehe *= f; for (const o of r.oeffnungen || []) for (const k of ['von', 'breite', 'unten', 'hoehe']) o[k] *= f; raumMit(r, f); }
+  return n;
 }
 
 export const strecke = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

@@ -6,27 +6,25 @@ Alles läuft auf dem Handy: Aufnahme, Umwandlung, Aufmaß und Umräumen. Kein Se
 
 Umwandlung und Ansicht verbindet nur ein Ordner mit einer Beschreibung (`szene.json`) und 3D-Modellen (`.glb`). Beide lassen sich so unabhängig weiterentwickeln.
 
-## Geplante Umwandlung
+## Umwandlung
 
-1. **Bilder wählen:** scharfe Einzelbilder aus dem Video ziehen.
-2. **Kameraweg berechnen:** Standpunkte aus den Bildern, daraus Umriss, Wände, Fenster und Türen. Das Ergebnis hat noch keinen Maßstab (`"massstab": "offen"`).
-3. **Gegenstände erkennen:** jedes Möbel in den Bildern freistellen und benennen.
-4. **Möbel nachbauen:** kantige Möbel als Körper in gemessener Größe mit den echten Bildern aus dem Video, weiche Formen mit einem kleinen Modell. Kandidat ist TripoSR (MIT-Lizenz).
-5. **Hülle füllen:** Wand und Boden hinter den Möbeln ergänzen.
-6. **Funktionen zuordnen:** Lampen und Fernseher schaltbar machen.
-7. **Aufmaß:** Der Nutzer bestätigt oder berichtigt den vorgeschlagenen Meter. Erst danach lassen sich neue Möbel einfügen.
+Code in `app/moebelapp/umwandlung`, ohne Android-Klassen, damit derselbe Code am Rechner läuft (`umwandlung/pruefstand`). `Umwandler.kt` und `Einzelbilder.kt` binden ihn in die App ein.
 
-Offene Risiken: Rechenzeit und Speicher auf einfachen Handys, erfundene Rückseiten, glatte weiße Wände ohne Anhaltspunkte, Spiegel und Glas. Der erste Schritt ist deshalb ein Versuch mit einem echten Raumvideo.
+1. **Bilder:** je Videoabschnitt das schärfste Einzelbild, zusammen höchstens 56, dazu bis zu 40 Fotos.
+2. **Netze:** Entfernung je Bildpunkt (Depth Anything V2 Small) und Möbelrahmen (D-FINE S).
+3. **Kameras:** Raumkanten geben Lot, Wandrichtung und Brennweite. Merkmale (SIFT) mit Entfernungen, gleiche Gegenstände und passende Flächen verbinden die Bilder, ein Bündelausgleich macht sie genau. So lassen sich auch wenige Fotos verbinden, die sich kaum überlappen.
+4. **Grundriss:** Wandflächen und freier Blick teilen den Plan in innen und außen (minimaler Schnitt). Rechte Winkel werden vorausgesetzt.
+5. **Lücken:** Wandstücke ab 45 cm, für die weder eine Wandfläche noch ein Möbel davor zu sehen war, kommen als `hinweise` in die Szene. App und Ansicht melden sie.
+6. **Möbel:** Funde werden im Raum zusammengelegt, gegen die übrigen Bilder geprüft und als eingebaute Bauart in gemessener Größe aufgestellt. Fronten, Bilder und Betten bekommen ihr Foto.
+7. **Flächen:** Wände und Boden aus den Fotos, Möbel davor werden herausgerechnet.
 
-## Erster Versuch mit echten Fotos (28.12.2026)
+Messwerte (28./29.12.2026, zwei Rechenkerne): Kameraorte bei einem Raumvideo im Median 3 cm neben einer Vergleichsrechnung mit pycolmap, vier Weitwinkelfotos alle verbunden. Die Beispielwohnung (7,4 × 5,6 m) kam aus einem gerenderten Video mit 6,9 × 5,0 m heraus, vor dem Aufmaß.
 
-Vier Weitwinkelfotos eines Schlafzimmers, etwa 60 von Hand abgelesene Punkte. Ein gemeinsamer Ausgleich für Kameras, Brennweite und Raummaße traf die Punkte im Median auf rund 3 Pixel genau und fand von verschiedenen Startwerten aus dieselbe Lösung. Maßstab: Türbreite 0,80 m. Flache Fronten, Bilder, Boden und Bett ließen sich danach aus den Fotos entzerren.
-
-Folgerung für die App: Rechnen und Entzerren sind leicht genug fürs Handy. Schwer ist das Finden der Punkte. Erster Schritt ist deshalb eine geführte Umwandlung, in der der Nutzer Raumecken und Möbelfronten antippt. Danach übernimmt eine Erkennung diese Schritte nach und nach. Fotos und Szene des Versuchs liegen aus Datenschutzgründen nicht im Repository.
+Bekannte Grenzen: schiefe Wände, Spiegel und große Glasflächen, Türen und Fenster nur als Bild, gelegentlich erfundene oder doppelte Kleinmöbel, vereinfachte Möbelformen.
 
 ## Aufmaß
 
-`massstab.js` schätzt den Maßstab aus üblichen Höhen (Türbreite 80 cm, Türhöhe, Esstisch, Stuhl, Raum) mit einem gewichteten Median und legt danach eine Messlatte von einem Meter in den Raum. Bestätigt der Nutzer eine andere Strecke, wird die ganze Szene gleichmäßig vergrößert oder verkleinert. Eigene Möbel behalten ihre eingetragenen Maße. Der Faktor steht in `anordnung.json`, `szene.json` bleibt unverändert.
+`massstab.js` schätzt den Maßstab aus üblichen Höhen (Türbreite 80 cm, Türhöhe, Esstisch, Stuhl, Raum) mit einem gewichteten Median und legt danach eine Messlatte von einem Meter in den Raum. Bestätigt der Nutzer eine andere Strecke, wird die ganze Szene gleichmäßig vergrößert oder verkleinert. Eigene Möbel behalten ihre eingetragenen Maße. Der Faktor steht in `anordnung.json`, `szene.json` bleibt unverändert. Berichtigte Wände stehen ebenfalls dort, unter `raum`.
 
 ## Sicherung
 
@@ -36,12 +34,15 @@ Eine ZIP-Datei mit `sicherung.json` (Kennzeichen, Fassung) und den Ordnern `raeu
 
 Maße in Metern, y zeigt nach oben, der Grundriss liegt in x/z, `drehung` in Grad um die Hochachse. Beispiel: `app/src/main/assets/viewer/demo/szene.json`.
 
-- `massstab` (optional): `offen`, solange die Maße nur Verhältnisse sind. Ohne Angabe gelten sie als Meter.
+- `massstab` (optional): `offen`, solange die Maße nur Verhältnisse sind. `massstabGrund` nennt, woraus sie schon geschätzt wurden. Ohne Angabe gelten sie als Meter.
 - `raum.umriss`: Eckpunkte `[x, z]` in Reihenfolge, beliebig viele, auch einspringende Ecken
 - `raum.hoehe`, `wandfarbe`, `bodenfarbe`
 - `raum.oeffnungen[]`: `wand` (Nummer der Strecke ab Eckpunkt), `von`, `breite`, `unten`, `hoehe`, `art` (`fenster` oder `tuer`)
   - Türen zusätzlich: `offen`, `winkel`, `scharnier` (`links`/`rechts`), `rahmenfarbe`, `glatt`
 - `raum.bodenbild` (optional): `datei`, `breite`, `tiefe`; Foto des Bodens, wird gespiegelt wiederholt
+  - mit `ganz`: ein Bild für den ganzen Boden, `x` und `z` nennen seine Ecke
+- `raum.wandbilder[]` (optional): `wand`, `datei`; Foto über die ganze Wandfläche, vom Raum aus gesehen
+- `hinweise[]` (optional): `art` `wand` mit `wand`, `von`, `bis` für nicht gesehene Wandstücke, `art` `bilder` mit `anzahl` für Bilder ohne Anschluss
 - `raum.huelle` (optional): GLB in Raumkoordinaten, ersetzt die gezeichneten Wände. Der Umriss bleibt für Zusammenstöße maßgeblich.
 - `start`: `x`, `z` und Blickpunkt `blick` `[x, y, z]`
 - `gegenstaende[]`:

@@ -11,6 +11,7 @@ export function baueRaum(raum, adresse = (x) => x) {
   let bodenMat = M.dielen(raum.bodenfarbe);
   if (raum.bodenbild) { const b = raum.bodenbild, t = new THREE.TextureLoader().load(adresse(b.datei), raum.fertig); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; t.repeat.set(1 / b.breite, 1 / b.tiefe); bodenMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); }
   const grund = new THREE.Shape(raum.umriss.map(([x, z]) => new THREE.Vector2(x, -z)));
+  if (raum.bodenbild?.ganz) { const b = raum.bodenbild, t = bodenMat.map; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1 / b.breite, 1 / b.tiefe); t.offset.set(-b.x / b.breite, 1 + b.z / b.tiefe); }
   const boden = new THREE.Mesh(new THREE.ShapeGeometry(grund).rotateX(-Math.PI / 2), bodenMat); boden.receiveShadow = true; boden.name = 'boden'; g.add(boden);
   // Decke nur von unten sichtbar, damit der Blick von oben frei bleibt.
   const deckenMat = M.putz('#f3f2ee'); deckenMat.side = THREE.BackSide; deckenMat.shadowSide = THREE.DoubleSide;
@@ -24,8 +25,14 @@ export function baueRaum(raum, adresse = (x) => x) {
     // Kleiner Überstand, damit an den Kanten kein Himmel durchblitzt
     const form = new THREE.Shape([[-0.004, 0], [w.laenge + 0.004, 0], [w.laenge + 0.004, H + 0.02], [-0.004, H + 0.02]].map((p) => new THREE.Vector2(...p)));
     for (const f of loecher) form.holes.push(rechteck(f.x, Math.max(f.unten, 0.001), f.breite, f.hoehe));
-    const wand = new THREE.Mesh(new THREE.ShapeGeometry(form), wandMat); wand.castShadow = wand.receiveShadow = true; wand.userData.wand = i; k.add(wand); wandNetze.push(wand);
+    // Wand aus Fotos: Bild über die ganze Wandfläche
+    let mat = wandMat; const wb = (raum.wandbilder || []).find((x) => x.wand === i);
+    if (wb) { const t = new THREE.TextureLoader().load(adresse(wb.datei), raum.fertig); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const a = wb.anker, q = a ? ((o[0] - a.p[0]) * Math.cos(w.winkel) - (o[1] - a.p[1]) * Math.sin(w.winkel)) / a.laenge : 0; t.repeat.set(1 / (a?.laenge ?? w.laenge), 1 / (a?.hoehe ?? H)); t.offset.x = q; mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }); mat.shadowSide = THREE.DoubleSide; }
+    const wand = new THREE.Mesh(new THREE.ShapeGeometry(form), mat); wand.castShadow = wand.receiveShadow = true; wand.userData.wand = i; k.add(wand); wandNetze.push(wand);
     const kasten = (mat, b, h, t, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; k.add(m); return m; };
+
+    // Stücke, die auf keiner Aufnahme zu sehen waren, sind gelb gestreift, bis sie jemand bestätigt oder zurechtzieht.
+    for (const l of raum.luecken || []) if (l.wand === i) { const b = l.bis - l.von, m = new THREE.Mesh(new THREE.PlaneGeometry(b, H), streifen(b, H)); m.position.set((richtig ? l.von : w.laenge - l.bis) + b / 2, H / 2, 0.012); m.userData.luecke = i; m.raycast = () => {}; k.add(m); }
 
     // Fußleisten, an Türen unterbrochen
     let x = 0; const tueren = loecher.filter((f) => f.unten < 0.07).sort((a, b) => a.x - b.x);
@@ -58,6 +65,18 @@ export function baueRaum(raum, adresse = (x) => x) {
     }
   });
   return { gruppe: g, waende: W, wandNetze, boden, tueren: tueren3d };
+}
+
+let streifenBild = null;
+function streifen(b, h) {
+  streifenBild ??= M.leinwand(128, 128, (x) => { x.fillStyle = 'rgba(23,32,43,.55)'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#f5c518'; for (const d of [-128, 0, 128]) { x.beginPath(); x.moveTo(d, 128); x.lineTo(d + 128, 0); x.lineTo(d + 192, 0); x.lineTo(d + 64, 128); x.fill(); } });
+  const t = new THREE.CanvasTexture(streifenBild); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(b / 0.5, h / 0.5);
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.8, toneMapped: false });
+}
+
+/** Linkes Ende (vom Raum aus gesehen) und Größe der Wand, auf die ein Foto gehört. Damit bleibt es an seinem Platz, wenn sich die Wand ändert. */
+export function ankern(raum) {
+  const W = waende(raum.umriss); for (const b of raum.wandbilder || []) if (!b.anker) { const w = W[b.wand], richtig = -w.u[1] * w.n[0] + w.u[0] * w.n[1] > 0; b.anker = { p: [...(richtig ? w.a : w.b)], laenge: w.laenge, hoehe: raum.hoehe }; }
 }
 
 /** Himmel mit dunstigem Horizont als große Kugel hinter den Fenstern. */
